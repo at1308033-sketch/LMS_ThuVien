@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { BookStatus, FineStatus, LoanStatus } from '@prisma/client';
+import {
+  BookStatus,
+  FineStatus,
+  LoanStatus,
+  ReservationStatus,
+} from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
 @Injectable()
@@ -7,6 +12,7 @@ export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
   async summary() {
+    const now = new Date();
     const [
       books,
       readers,
@@ -18,7 +24,11 @@ export class ReportsService {
       maintenanceBooks,
       activeLoans,
       overdueLoans,
+      pendingReservations,
       categoryGroups,
+      topBookItems,
+      topReaderLoans,
+      overdueLoanRows,
     ] = await Promise.all([
       this.prisma.book.count(),
       this.prisma.reader.count(),
@@ -35,7 +45,12 @@ export class ReportsService {
       this.prisma.loan.count({
         where: {
           status: { not: LoanStatus.RETURNED },
-          dueDate: { lt: new Date() },
+          dueDate: { lt: now },
+        },
+      }),
+      this.prisma.reservation.count({
+        where: {
+          status: { in: [ReservationStatus.PENDING, ReservationStatus.NOTIFIED] },
         },
       }),
       this.prisma.book.groupBy({
@@ -43,7 +58,46 @@ export class ReportsService {
         _count: { code: true },
         orderBy: { _count: { code: 'desc' } },
       }),
+      this.prisma.loanItem.groupBy({
+        by: ['bookCode'],
+        _count: { id: true },
+        orderBy: { _count: { id: 'desc' } },
+        take: 5,
+      }),
+      this.prisma.loan.groupBy({
+        by: ['readerId'],
+        _count: { id: true },
+        orderBy: { _count: { id: 'desc' } },
+        take: 5,
+      }),
+      this.prisma.loan.findMany({
+        where: {
+          status: { not: LoanStatus.RETURNED },
+          dueDate: { lt: now },
+        },
+        orderBy: { dueDate: 'asc' },
+        include: { reader: true, items: true },
+        take: 10,
+      }),
     ]);
+
+    const topBookCodes = topBookItems.map((b) => b.bookCode);
+    const topBookDetails = topBookCodes.length
+      ? await this.prisma.book.findMany({
+          where: { code: { in: topBookCodes } },
+          select: { code: true, title: true, author: true },
+        })
+      : [];
+    const bookMap = new Map(topBookDetails.map((b) => [b.code, b]));
+
+    const topReaderIds = topReaderLoans.map((r) => r.readerId);
+    const topReaderDetails = topReaderIds.length
+      ? await this.prisma.reader.findMany({
+          where: { id: { in: topReaderIds } },
+          select: { id: true, name: true, card: true },
+        })
+      : [];
+    const readerMap = new Map(topReaderDetails.map((r) => [r.id, r]));
 
     return {
       books,
@@ -51,6 +105,7 @@ export class ReportsService {
       loans,
       activeLoans,
       overdueLoans,
+      pendingReservations,
       fines: finesAgg._sum.amount ?? 0,
       unpaidFines: unpaidFinesAgg._sum.amount ?? 0,
       bookStatus: {
@@ -61,6 +116,35 @@ export class ReportsService {
       categories: categoryGroups.map((g) => ({
         name: g.category,
         count: g._count.code,
+      })),
+      topBooks: topBookItems.map((item) => {
+        const b = bookMap.get(item.bookCode);
+        return {
+          code: item.bookCode,
+          title: b?.title ?? item.bookCode,
+          author: b?.author ?? '',
+          borrowCount: item._count.id,
+        };
+      }),
+      topReaders: topReaderLoans.map((item) => {
+        const r = readerMap.get(item.readerId);
+        return {
+          id: item.readerId,
+          name: r?.name ?? item.readerId,
+          card: r?.card ?? '',
+          loanCount: item._count.id,
+        };
+      }),
+      overdueList: overdueLoanRows.map((l) => ({
+        id: l.id,
+        readerId: l.readerId,
+        readerName: l.reader?.name ?? '',
+        due: l.dueDate.toISOString().slice(0, 10),
+        overdueDays: Math.max(
+          1,
+          Math.floor((now.getTime() - new Date(l.dueDate).getTime()) / 86400000),
+        ),
+        bookCount: l.items.length,
       })),
     };
   }

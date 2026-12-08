@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -41,5 +42,10 @@ export class FinesController {
   @Patch(':id/paid')
   markPaid(@Param('id') id: string, @CurrentUser() user?: AuthenticatedUser) {
     return this.finesService.markPaid(id, user);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.finesService.remove(id, user);
   }
 }

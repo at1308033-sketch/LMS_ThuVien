@@ -32,7 +32,7 @@ Hệ thống **LMS Thư Viện** được phục dựng từ bản cũ (React Vi
 
 | Design Pattern | Nhóm | Vị trí cài đặt | Bài toán giải quyết |
 |---|---|---|---|
-| **Strategy Pattern** | Behavioral | `backend/src/core/strategies/fine-calculation.strategy.ts`<br>`backend/src/core/strategies/notification-channel.strategy.ts` | Tính tiền phạt linh hoạt theo từng nhóm độc giả (Sinh viên: 5.000đ/ngày, Giảng viên: 3.000đ/ngày miễn 2 ngày ân hạn, Độc giả tự do: 8.000đ/ngày + phí hư hỏng 50.000đ/cuốn) và gửi thông báo đa kênh (In-App / Email). |
+| **Strategy Pattern** | Behavioral | `backend/src/core/strategies/fine-calculation.strategy.ts`<br>`backend/src/core/strategies/borrowing-policy.strategy.ts`<br>`backend/src/core/strategies/notification-channel.strategy.ts` | Tính tiền phạt theo nhóm độc giả (SV 5.000đ, GV 3.000đ miễn 2 ngày, Tự do 8.000đ + hư hỏng 50.000đ), chính sách hạn mức mượn (SV 5 cuốn/14 ngày, GV 10 cuốn/30 ngày, Tự do 3 cuốn/7 ngày), và gửi thông báo đa kênh (In-App / Email). |
 | **State Pattern** | Behavioral | `backend/src/core/states/loan.state.ts`<br>`backend/src/core/states/book.state.ts` | Đóng gói luật chuyển trạng thái hợp lệ cho Sách (`AVAILABLE` / `BORROWED` / `MAINTENANCE`) và Phiếu mượn (`BORROWED` / `OVERDUE` / `RETURNED`), chặn mượn sách đang bảo trì hoặc gia hạn vượt quá 2 lần. |
 | **Observer Pattern** | Behavioral | `backend/src/core/events/domain-events.ts`<br>`backend/src/core/events/event-listeners.service.ts` | Các Service phát sự kiện miền (`domain.audit.recorded`, `domain.notification.created`); `DomainEventListeners` tự động ghi bảng `audit_logs` và `notifications` bất đồng bộ. |
 | **Factory Pattern** | Creational | `backend/src/core/factories/domain-id.factory.ts`<br>`FineStrategyFactory`, `LoanStateFactory`, `BookStateFactory` | Tập trung hóa logic khởi tạo mã nghiệp vụ (`LN-`, `RD-`, `FN-`, `RS-`, `LIB-YYYY-XXX`) và ánh xạ Strategy/State tương ứng. |
@@ -252,3 +252,21 @@ sequenceDiagram
     Observer->>DB: insert AuditLog & Notification
     Service-->>Librarian: 200 OK (Loan + generatedFine)
 ```
+
+---
+
+## 7. Ma Trận Nghiệp Vụ Đầy Đủ 10 Đối Tượng
+
+| Đối tượng | Nghiệp vụ & Luật kinh doanh đã hoàn thiện |
+|---|---|
+| **User (Nhân sự)** | Đăng nhập JWT, hồ sơ, đổi mật khẩu, quản trị nhân sự RBAC (`RolesGuard` chỉ cho `ADMIN` tạo/sửa/đổi vai trò/reset mật khẩu/xóa, chặn xóa Admin cuối cùng). |
+| **Book (Sách)** | CRUD + upload ảnh bìa Base64 tương thích Vercel, lọc đa tiêu chí, chuyển trạng thái bảo trì, xem lịch sử mượn trả & hàng chờ đặt trước, chặn xóa sách đang mượn hoặc đã có lịch sử lưu thông. |
+| **Reader (Độc giả)** | CRUD + kiểm tra trùng Email/Số thẻ, khóa/mở khóa thẻ nhanh, hiển thị hạn mức mượn theo Strategy (`BorrowingPolicyFactory`) và tổng nợ phạt, chặn xóa độc giả đã có lịch sử. |
+| **Loan (Mượn trả)** | Lập phiếu kiểm tra thẻ hoạt động + chặn nợ phạt chưa đóng + kiểm tra hạn mức mượn + State Pattern sách; trả sách tự động tính phạt Strategy Pattern & báo động hàng chờ đặt trước; gia hạn tối đa 2 lần; thao tác trực tiếp tại trang chi tiết phiếu. |
+| **Reservation (Đặt trước)** | Đặt trước từ sách (chặn sách bảo trì), quản lý hàng chờ tập trung (`/reservations`), gửi thông báo đến nhận qua `NotificationDispatcherService`, **chuyển trực tiếp thành phiếu mượn (`POST /reservations/:id/fulfill`)**, hủy/xóa. |
+| **Fine (Tiền phạt)** | Tự động sinh khi trả trễ/hư hỏng, bộ tính thử Strategy Pattern, tạo thủ công, thu tiền phạt, hủy/miễn khoản phạt chưa thu (chặn xóa phạt đã thu để đảm bảo đối soát). |
+| **Supplier (Nhà cung cấp)** | CRUD, tìm kiếm & lọc trạng thái, bật/tắt trạng thái hợp tác nhanh, xem danh sách đầu sách đang cung cấp. |
+| **Notification (Thông báo)** | Tự động sinh qua Observer Pattern, tạo thông báo nội bộ, lọc Chưa đọc/Tất cả, đánh dấu đã đọc (1 hoặc tất cả), xóa thông báo. |
+| **AuditLog (Nhật ký)** | Tự động ghi mọi hành động nghiệp vụ qua Observer Pattern, tìm kiếm + lọc theo hành động, xuất CSV kiểm toán. |
+| **Report (Báo cáo)** | Tổng hợp KPI thật từ NeonDB, biểu đồ lưu thông 6 tháng & tỷ lệ kho sách, Top 5 sách mượn nhiều, Top 5 độc giả tích cực, danh sách phiếu quá hạn, xuất CSV. |
+

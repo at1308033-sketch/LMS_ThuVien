@@ -12,6 +12,7 @@ import {
   Tag,
   Trash2,
   User,
+  Wrench,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -27,13 +28,30 @@ export default function CatalogDetailPage() {
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadBook = () => {
+    setLoading(true);
     api
       .getBookByCode(code)
       .then(setBook)
       .catch((err) => showToast(getErrorMessage(err, 'Không tìm thấy sách'), 'error'))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadBook();
   }, [code]);
+
+  const handleToggleMaintenance = async () => {
+    if (!book) return;
+    const nextStatus = book.status === 'Bảo trì' ? 'Sẵn sàng' : 'Bảo trì';
+    try {
+      await api.updateBook(code, { status: nextStatus });
+      showToast(`Đã chuyển sách sang trạng thái "${nextStatus}"`, 'success');
+      loadBook();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    }
+  };
 
   const handleDelete = async () => {
     if (!confirm(`Xác nhận xóa sách ${code}?`)) return;
@@ -65,96 +83,179 @@ export default function CatalogDetailPage() {
           Không tìm thấy sách có mã {code}.
         </div>
       ) : (
-        <div className="card-surface p-6 lg:p-8 grid md:grid-cols-12 gap-8">
-          <div className="md:col-span-4">
-            <div className="aspect-[3/4] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
-              {book.cover ? (
-                <img
-                  src={book.cover}
-                  alt={book.title}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <BookOpen className="w-16 h-16 text-slate-300" />
-              )}
+        <div className="space-y-6">
+          <div className="card-surface p-6 lg:p-8 grid md:grid-cols-12 gap-8">
+            <div className="md:col-span-4">
+              <div className="aspect-[3/4] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
+                {book.cover ? (
+                  <img
+                    src={book.cover}
+                    alt={book.title}
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <BookOpen className="w-16 h-16 text-slate-300" />
+                )}
+              </div>
+            </div>
+
+            <div className="md:col-span-8 flex flex-col justify-between space-y-6">
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center gap-3">
+                  <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+                    {book.code}
+                  </span>
+                  <StatusBadge status={book.status} />
+                </div>
+
+                <h1 className="text-2xl font-bold text-slate-900">{book.title}</h1>
+
+                <div className="grid sm:grid-cols-2 gap-4 pt-2">
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <User className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <p className="text-[11px] text-slate-500">Tác giả</p>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {book.author}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <Tag className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <p className="text-[11px] text-slate-500">Thể loại</p>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {book.category}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <Calendar className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <p className="text-[11px] text-slate-500">Năm xuất bản</p>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {book.publishYear || 'Chưa cập nhật'}
+                      </p>
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                    <Building2 className="w-4 h-4 text-blue-600" />
+                    <div>
+                      <p className="text-[11px] text-slate-500">Nhà cung cấp</p>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {book.supplierName || 'Kho thư viện'}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {book.description && (
+                  <div className="pt-2">
+                    <p className="text-xs font-semibold text-slate-500 mb-1">Mô tả</p>
+                    <p className="text-sm text-slate-700 leading-relaxed">
+                      {book.description}
+                    </p>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
+                <Link
+                  href={`/catalog/${encodeURIComponent(book.code)}/reserve`}
+                  className="btn-primary"
+                >
+                  <BookmarkPlus className="w-4 h-4" /> Đặt trước tài liệu
+                </Link>
+                {book.status !== 'Đang mượn' && (
+                  <button
+                    type="button"
+                    onClick={handleToggleMaintenance}
+                    className="btn-secondary"
+                  >
+                    <Wrench className="w-4 h-4" />
+                    {book.status === 'Bảo trì' ? 'Mở sẵn sàng lại' : 'Đưa vào bảo trì'}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  className="btn-danger ml-auto"
+                >
+                  <Trash2 className="w-4 h-4" /> Xóa sách
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="md:col-span-8 flex flex-col justify-between space-y-6">
-            <div className="space-y-4">
-              <div className="flex flex-wrap items-center gap-3">
-                <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
-                  {book.code}
-                </span>
-                <StatusBadge status={book.status} />
-              </div>
-
-              <h1 className="text-2xl font-bold text-slate-900">{book.title}</h1>
-
-              <div className="grid sm:grid-cols-2 gap-4 pt-2">
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
-                  <User className="w-4 h-4 text-blue-600" />
-                  <div>
-                    <p className="text-[11px] text-slate-500">Tác giả</p>
-                    <p className="text-sm font-semibold text-slate-900">{book.author}</p>
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
-                  <Tag className="w-4 h-4 text-blue-600" />
-                  <div>
-                    <p className="text-[11px] text-slate-500">Thể loại</p>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {book.category}
-                    </p>
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
-                  <Calendar className="w-4 h-4 text-blue-600" />
-                  <div>
-                    <p className="text-[11px] text-slate-500">Năm xuất bản</p>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {book.publishYear || 'Chưa cập nhật'}
-                    </p>
-                  </div>
-                </div>
-                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
-                  <Building2 className="w-4 h-4 text-blue-600" />
-                  <div>
-                    <p className="text-[11px] text-slate-500">Nhà cung cấp</p>
-                    <p className="text-sm font-semibold text-slate-900">
-                      {book.supplierName || 'Kho thư viện'}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              {book.description && (
-                <div className="pt-2">
-                  <p className="text-xs font-semibold text-slate-500 mb-1">Mô tả</p>
-                  <p className="text-sm text-slate-700 leading-relaxed">
-                    {book.description}
-                  </p>
+          {/* Circulation & Reservations History */}
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className="card-surface p-6 space-y-3">
+              <h3 className="text-base font-bold text-slate-900">
+                Lịch sử mượn trả ({book.loanHistory?.length ?? 0})
+              </h3>
+              {!book.loanHistory || book.loanHistory.length === 0 ? (
+                <p className="text-sm text-slate-400">
+                  Sách chưa có lịch sử lưu thông nào.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {book.loanHistory.map((h) => (
+                    <Link
+                      key={h.loanId}
+                      href={`/loans/${encodeURIComponent(h.loanId)}`}
+                      className="flex items-center justify-between p-3 rounded-xl border border-slate-200 hover:border-blue-300 transition"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {h.readerName}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {h.loanId} • Mượn {h.date} • Hạn {h.due}
+                        </p>
+                      </div>
+                      <StatusBadge status={h.status} />
+                    </Link>
+                  ))}
                 </div>
               )}
             </div>
 
-            <div className="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
-              <Link
-                href={`/catalog/${encodeURIComponent(book.code)}/reserve`}
-                className="btn-primary"
-              >
-                <BookmarkPlus className="w-4 h-4" /> Đặt trước tài liệu
-              </Link>
-              <Link href="/loans/create" className="btn-secondary">
-                Tạo phiếu mượn
-              </Link>
-              <button
-                type="button"
-                onClick={handleDelete}
-                className="btn-danger ml-auto"
-              >
-                <Trash2 className="w-4 h-4" /> Xóa sách
-              </button>
+            <div className="card-surface p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900">
+                  Danh sách đặt trước ({book.reservations?.length ?? 0})
+                </h3>
+                <Link
+                  href="/reservations"
+                  className="text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  Quản lý đặt trước
+                </Link>
+              </div>
+              {!book.reservations || book.reservations.length === 0 ? (
+                <p className="text-sm text-slate-400">
+                  Chưa có bạn đọc nào đặt trước cuốn này.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {book.reservations.map((r) => (
+                    <div
+                      key={r.id}
+                      className="flex items-center justify-between p-3 rounded-xl border border-slate-200"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {r.readerName}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {r.id} • {r.email}
+                        </p>
+                      </div>
+                      <StatusBadge status={r.status} />
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
         </div>

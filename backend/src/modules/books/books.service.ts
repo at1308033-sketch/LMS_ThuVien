@@ -1,17 +1,22 @@
 import {
+  BadRequestException,
   ConflictException,
   Inject,
   Injectable,
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Book } from '@prisma/client';
+import { Book, BookStatus } from '@prisma/client';
 import {
   BOOK_REPOSITORY,
   IBookRepository,
 } from './repositories/book.repository.interface';
 import { CreateBookDto, UpdateBookDto } from './dto/book.dto';
-import { BookStatusMapper } from '../../core/mappers/enum-label.mapper';
+import {
+  BookStatusMapper,
+  LoanStatusMapper,
+  ReservationStatusMapper,
+} from '../../core/mappers/enum-label.mapper';
 import {
   AuditEventPayload,
   DomainEvents,
@@ -26,7 +31,9 @@ export class BooksService {
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
-  private serialize(book: Book & { supplier?: { id: string; name: string } | null }) {
+  private serialize(
+    book: Book & { supplier?: { id: string; name: string } | null },
+  ) {
     return {
       code: book.code,
       cover: book.cover,
@@ -54,11 +61,28 @@ export class BooksService {
   }
 
   async findOne(code: string) {
-    const book = await this.bookRepository.findById(code);
+    const book = await this.bookRepository.findDetailById(code);
     if (!book) {
       throw new NotFoundException(`Không tìm thấy sách với mã ${code}`);
     }
-    return this.serialize(book);
+    return {
+      ...this.serialize(book),
+      loanHistory: (book.loanItems || []).map((item: any) => ({
+        loanId: item.loanId,
+        readerId: item.loan?.readerId,
+        readerName: item.loan?.reader?.name ?? '',
+        date: item.loan?.loanDate?.toISOString().slice(0, 10),
+        due: item.loan?.dueDate?.toISOString().slice(0, 10),
+        status: item.loan ? LoanStatusMapper.toLabel(item.loan.status) : '',
+      })),
+      reservations: (book.reservations || []).map((r: any) => ({
+        id: r.id,
+        readerName: r.readerName,
+        email: r.email,
+        status: ReservationStatusMapper.toLabel(r.status),
+        date: r.reservedAt.toISOString(),
+      })),
+    };
   }
 
   async create(
@@ -144,9 +168,19 @@ export class BooksService {
   }
 
   async remove(code: string, actor?: AuthenticatedUser) {
-    const existing = await this.bookRepository.findById(code);
+    const existing = await this.bookRepository.findDetailById(code);
     if (!existing) {
       throw new NotFoundException(`Không tìm thấy sách với mã ${code}`);
+    }
+    if (existing.status === BookStatus.BORROWED) {
+      throw new BadRequestException(
+        `Sách ${code} hiện đang được mượn, không thể xóa.`,
+      );
+    }
+    if (existing.loanItems?.length > 0) {
+      throw new BadRequestException(
+        `Sách ${code} đã có lịch sử lưu thông mượn trả. Vui lòng chuyển sang trạng thái "Bảo trì" thay vì xóa.`,
+      );
     }
 
     await this.bookRepository.delete(code);

@@ -73,4 +73,13 @@ export class NotificationsService {
     });
     return { message: 'Đã đánh dấu tất cả thông báo là đã đọc' };
   }
+
+  async remove(id: string) {
+    const existing = await this.prisma.notification.findUnique({ where: { id } });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy thông báo ${id}`);
+    }
+    await this.prisma.notification.delete({ where: { id } });
+    return { message: 'Đã xóa thông báo' };
+  }
 }

@@ -3,24 +3,95 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, BookOpen } from 'lucide-react';
+import {
+  ArrowLeft,
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  RotateCcw,
+} from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
-import { api } from '@/services/api';
-import type { Loan } from '@/types/lms';
+import { useToast } from '@/context/ToastContext';
+import { api, getErrorMessage } from '@/services/api';
+import type { FineCalculationResult, Loan } from '@/types/lms';
 
 export default function LoanDetailPage() {
   const params = useParams<{ id: string }>();
+  const { showToast } = useToast();
   const id = decodeURIComponent(params.id);
   const [loan, setLoan] = useState<Loan | null>(null);
+  const [finePreview, setFinePreview] = useState<FineCalculationResult | null>(null);
   const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const loadLoan = async () => {
+    setLoading(true);
+    try {
+      const data = await api.getLoanById(id);
+      setLoan(data);
+      if (data.status !== 'Đã trả') {
+        api.previewLoanFine(id, 0).then(setFinePreview).catch(() => {});
+      } else {
+        setFinePreview(null);
+      }
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
-    api
-      .getLoanById(id)
-      .then(setLoan)
-      .finally(() => setLoading(false));
+    loadLoan();
   }, [id]);
+
+  const handleQuickReturn = async () => {
+    if (!loan || !confirm(`Xác nhận trả toàn bộ sách của phiếu ${loan.id}?`)) return;
+    setBusy(true);
+    try {
+      const res = await api.updateLoan(loan.id, {
+        status: 'Đã trả',
+        autoCreateFine: true,
+      });
+      showToast(
+        res.generatedFine
+          ? `Đã trả sách & phát sinh phạt ${res.generatedFine.amount.toLocaleString('vi-VN')}đ`
+          : 'Đã trả sách thành công!',
+        'success',
+      );
+      await loadLoan();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleQuickRenew = async () => {
+    if (!loan) return;
+    const nextDue = new Date(new Date(loan.due).getTime() + 7 * 86400000)
+      .toISOString()
+      .slice(0, 10);
+    setBusy(true);
+    try {
+      await api.updateLoan(loan.id, { due: nextDue });
+      showToast(`Đã gia hạn phiếu ${loan.id} đến ${nextDue}`, 'success');
+      await loadLoan();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handlePayFine = async (fineId: string) => {
+    try {
+      await api.markFinePaid(fineId);
+      showToast(`Đã thu tiền phạt ${fineId}`, 'success');
+      await loadLoan();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    }
+  };
 
   return (
     <AppShell
@@ -40,18 +111,26 @@ export default function LoanDetailPage() {
         </div>
       ) : (
         <div className="max-w-3xl mx-auto space-y-6">
-          <div className="card-surface p-6 space-y-4">
-            <div className="flex items-center justify-between">
+          <div className="card-surface p-6 space-y-5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-mono text-xs font-bold text-blue-600">{loan.id}</p>
-                <h2 className="text-xl font-bold text-slate-900">
+                <Link
+                  href={`/readers/${encodeURIComponent(loan.readerId)}`}
+                  className="text-xl font-bold text-slate-900 hover:text-blue-600"
+                >
                   {loan.readerName}
-                </h2>
+                </Link>
+                {loan.readerType && (
+                  <span className="ml-2 text-xs text-slate-500">
+                    ({loan.readerType})
+                  </span>
+                )}
               </div>
               <StatusBadge status={loan.status} />
             </div>
 
-            <div className="grid sm:grid-cols-3 gap-4 pt-2 text-sm">
+            <div className="grid sm:grid-cols-4 gap-3 text-sm">
               <div className="p-3 rounded-xl bg-slate-50">
                 <p className="text-xs text-slate-500">Ngày mượn</p>
                 <p className="font-semibold text-slate-900">{loan.date}</p>
@@ -61,10 +140,42 @@ export default function LoanDetailPage() {
                 <p className="font-semibold text-slate-900">{loan.due}</p>
               </div>
               <div className="p-3 rounded-xl bg-slate-50">
+                <p className="text-xs text-slate-500">Ngày trả thực tế</p>
+                <p className="font-semibold text-slate-900">
+                  {loan.returnDate || 'Chưa trả'}
+                </p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50">
                 <p className="text-xs text-slate-500">Số lần gia hạn</p>
                 <p className="font-semibold text-slate-900">{loan.renewCount}</p>
               </div>
             </div>
+
+            {loan.status !== 'Đã trả' && (
+              <div className="pt-3 border-t border-slate-100 flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleQuickReturn}
+                  className="btn-primary"
+                >
+                  <RotateCcw className="w-4 h-4" /> Trả sách ngay
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={handleQuickRenew}
+                  className="btn-secondary"
+                >
+                  <CalendarClock className="w-4 h-4" /> Gia hạn +7 ngày
+                </button>
+                {finePreview && finePreview.amount > 0 && (
+                  <span className="text-xs font-semibold text-rose-600 ml-auto">
+                    Dự tính phạt trễ hạn: {finePreview.amount.toLocaleString('vi-VN')} đ
+                  </span>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="card-surface p-6 space-y-3">
@@ -98,6 +209,41 @@ export default function LoanDetailPage() {
               ))}
             </div>
           </div>
+
+          {loan.fines && loan.fines.length > 0 && (
+            <div className="card-surface p-6 space-y-3">
+              <h3 className="text-base font-bold text-slate-900">
+                Khoản phạt liên quan ({loan.fines.length})
+              </h3>
+              <div className="space-y-2.5">
+                {loan.fines.map((f) => (
+                  <div
+                    key={f.id}
+                    className="p-4 rounded-xl border border-slate-200 flex items-center justify-between gap-3"
+                  >
+                    <div>
+                      <p className="text-sm font-bold text-slate-900">
+                        {f.amount.toLocaleString('vi-VN')} đ
+                      </p>
+                      <p className="text-xs text-slate-600">{f.reason}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <StatusBadge status={f.status} />
+                      {f.status === 'Chưa thu' && (
+                        <button
+                          type="button"
+                          onClick={() => handlePayFine(f.id)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" /> Thu tiền
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </AppShell>

@@ -2,6 +2,7 @@ import { Global, Module } from '@nestjs/common';
 import { DomainIdFactory } from './factories/domain-id.factory';
 import { DomainEventListeners } from './events/event-listeners.service';
 import { FineStrategyFactory } from './strategies/fine-calculation.strategy';
+import { BorrowingPolicyFactory } from './strategies/borrowing-policy.strategy';
 import {
   EmailNotificationStrategy,
   InAppNotificationStrategy,
@@ -16,6 +17,7 @@ import { BookStateFactory } from './states/book.state';
     DomainIdFactory,
     DomainEventListeners,
     FineStrategyFactory,
+    BorrowingPolicyFactory,
     InAppNotificationStrategy,
     EmailNotificationStrategy,
     NotificationDispatcherService,
@@ -25,6 +27,7 @@ import { BookStateFactory } from './states/book.state';
   exports: [
     DomainIdFactory,
     FineStrategyFactory,
+    BorrowingPolicyFactory,
     InAppNotificationStrategy,
     EmailNotificationStrategy,
     NotificationDispatcherService,

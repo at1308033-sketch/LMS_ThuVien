@@ -17,7 +17,3 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
-
-# Legacy reference projects (keep locally, do not push to new repo)
-LMS_ThuVien/
-LMS_ThuVien_Backend/

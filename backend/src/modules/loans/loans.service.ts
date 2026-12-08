@@ -10,13 +10,16 @@ import {
   LoanStatus,
   NotificationType,
   ReaderStatus,
+  ReservationStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 import { DomainIdFactory } from '../../core/factories/domain-id.factory';
 import { BookStateFactory } from '../../core/states/book.state';
 import { LoanStateFactory } from '../../core/states/loan.state';
 import { FineStrategyFactory } from '../../core/strategies/fine-calculation.strategy';
+import { BorrowingPolicyFactory } from '../../core/strategies/borrowing-policy.strategy';
 import {
+  FineStatusMapper,
   LoanStatusMapper,
   ReaderTypeMapper,
 } from '../../core/mappers/enum-label.mapper';
@@ -36,6 +39,7 @@ export class LoansService {
     private readonly bookStateFactory: BookStateFactory,
     private readonly loanStateFactory: LoanStateFactory,
     private readonly fineStrategyFactory: FineStrategyFactory,
+    private readonly borrowingPolicyFactory: BorrowingPolicyFactory,
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
@@ -99,7 +103,7 @@ export class LoansService {
       include: {
         reader: true,
         items: { include: { book: true } },
-        fines: true,
+        fines: { orderBy: { issuedDate: 'desc' } },
       },
     });
     if (!loan) {
@@ -107,7 +111,16 @@ export class LoansService {
     }
     return {
       ...this.serialize(loan),
-      fines: loan.fines,
+      fines: (loan.fines || []).map((f) => ({
+        id: f.id,
+        loanId: f.loanId,
+        readerId: f.readerId,
+        readerName: loan.reader?.name ?? '',
+        amount: f.amount,
+        reason: f.reason,
+        status: FineStatusMapper.toLabel(f.status),
+        date: f.issuedDate.toISOString().slice(0, 10),
+      })),
     };
   }
 
@@ -139,8 +152,23 @@ export class LoansService {
   }
 
   async create(dto: CreateLoanDto, actor?: AuthenticatedUser) {
+    const loanDate = new Date(dto.date);
+    const dueDate = new Date(dto.due);
+    if (dueDate <= loanDate) {
+      throw new BadRequestException('Ngày hẹn trả phải lớn hơn ngày mượn.');
+    }
+
     const reader = await this.prisma.reader.findUnique({
       where: { id: dto.readerId },
+      include: {
+        loans: {
+          where: { status: { not: LoanStatus.RETURNED } },
+          include: { items: true },
+        },
+        fines: {
+          where: { status: FineStatus.UNPAID },
+        },
+      },
     });
     if (!reader) {
       throw new NotFoundException(`Không tìm thấy độc giả ${dto.readerId}`);
@@ -151,7 +179,27 @@ export class LoansService {
       );
     }
 
+    // Business Rule 1: Block borrowing if reader has unpaid fines
+    const unpaidTotal = reader.fines.reduce((sum, f) => sum + f.amount, 0);
+    if (unpaidTotal > 0) {
+      throw new BadRequestException(
+        `Độc giả ${reader.name} đang nợ ${unpaidTotal.toLocaleString('vi-VN')}đ tiền phạt chưa thanh toán. Vui lòng thu phạt trước khi cho mượn mới.`,
+      );
+    }
+
+    // Business Rule 2 (Strategy Pattern): Enforce borrowing quota by reader type
     const uniqueBookCodes = [...new Set(dto.books)];
+    const policy = this.borrowingPolicyFactory.getPolicy(reader.type);
+    const currentBorrowedCount = reader.loans.reduce(
+      (sum, l) => sum + l.items.length,
+      0,
+    );
+    if (currentBorrowedCount + uniqueBookCodes.length > policy.maxConcurrentBooks) {
+      throw new BadRequestException(
+        `Độc giả nhóm "${policy.label}" chỉ được mượn tối đa ${policy.maxConcurrentBooks} cuốn cùng lúc (hiện đang mượn ${currentBorrowedCount} cuốn).`,
+      );
+    }
+
     const books = await this.prisma.book.findMany({
       where: { code: { in: uniqueBookCodes } },
     });
@@ -174,8 +222,8 @@ export class LoansService {
           id: loanId,
           readerId: reader.id,
           createdById: actor?.id ?? null,
-          loanDate: new Date(dto.date),
-          dueDate: new Date(dto.due),
+          loanDate,
+          dueDate,
           status: LoanStatus.BORROWED,
           notes: dto.notes || null,
           items: {
@@ -251,9 +299,13 @@ export class LoansService {
       currentLoanState.assertCanReturn();
     } else if (isRenewing) {
       currentLoanState.assertCanRenew(existing.renewCount);
+      if (new Date(dto.due!) <= new Date(existing.dueDate)) {
+        throw new BadRequestException('Hạn trả mới phải lớn hơn hạn trả hiện tại.');
+      }
     }
 
     let generatedFine: any = null;
+    let waitingReservations: any[] = [];
 
     const updatedLoan = await this.prisma.$transaction(async (tx) => {
       const updated = await tx.loan.update({
@@ -285,6 +337,14 @@ export class LoansService {
         await tx.book.updateMany({
           where: { code: { in: bookCodes } },
           data: { status: BookStatus.AVAILABLE },
+        });
+
+        waitingReservations = await tx.reservation.findMany({
+          where: {
+            bookCode: { in: bookCodes },
+            status: ReservationStatus.PENDING,
+          },
+          include: { book: true },
         });
 
         // Strategy Pattern: Automatically evaluate overdue/damage fine
@@ -342,6 +402,18 @@ export class LoansService {
           generatedFine ? NotificationType.WARNING : NotificationType.SUCCESS,
         ),
       );
+
+      // Alert librarian about readers waiting in Reservation queue for returned books
+      for (const res of waitingReservations) {
+        this.eventEmitter.emit(
+          DomainEvents.NOTIFICATION_CREATED,
+          new NotificationEventPayload(
+            `Sách đặt trước ${res.bookCode} đã có sẵn`,
+            `Cuốn "${res.book?.title ?? res.bookCode}" vừa được trả. Vui lòng thông báo cho độc giả ${res.readerName} (${res.email}) đến nhận sách.`,
+            NotificationType.INFO,
+          ),
+        );
+      }
     } else if (isRenewing) {
       this.eventEmitter.emit(
         DomainEvents.AUDIT_RECORDED,
@@ -369,6 +441,7 @@ export class LoansService {
     return {
       ...this.serialize(updatedLoan),
       generatedFine,
+      waitingReservationsCount: waitingReservations.length,
     };
   }
 }

@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
-import { Plus, CheckCircle2, Calculator, X } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import { Plus, CheckCircle2, Calculator, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useToast } from '@/context/ToastContext';
@@ -14,6 +15,8 @@ export default function FinesPage() {
   const [readers, setReaders] = useState<Reader[]>([]);
   const [loading, setLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState('Tất cả');
+  const [q, setQ] = useState('');
 
   // Manual create form
   const [form, setForm] = useState({
@@ -49,6 +52,21 @@ export default function FinesPage() {
     loadData();
   }, []);
 
+  const filtered = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return fines.filter((f) => {
+      const matchStatus =
+        statusFilter === 'Tất cả' || f.status === statusFilter;
+      const matchQ =
+        !query ||
+        f.id.toLowerCase().includes(query) ||
+        f.readerName.toLowerCase().includes(query) ||
+        (f.loanId || '').toLowerCase().includes(query) ||
+        f.reason.toLowerCase().includes(query);
+      return matchStatus && matchQ;
+    });
+  }, [fines, statusFilter, q]);
+
   const runStrategyCalc = async () => {
     try {
       const res = await api.calculateFine(calcInput);
@@ -62,6 +80,17 @@ export default function FinesPage() {
     try {
       await api.markFinePaid(id);
       showToast(`Đã xác nhận thu tiền phạt ${id}`, 'success');
+      await loadData();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    }
+  };
+
+  const handleDeleteFine = async (id: string) => {
+    if (!confirm(`Xác nhận hủy/miễn khoản phạt ${id}?`)) return;
+    try {
+      await api.deleteFine(id);
+      showToast(`Đã hủy khoản phạt ${id}`, 'success');
       await loadData();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
@@ -222,6 +251,29 @@ export default function FinesPage() {
           </div>
         </div>
 
+        {/* Filter bar */}
+        <div className="card-surface p-4 flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Tìm theo mã phạt, độc giả, mã phiếu mượn, lý do..."
+              className="input-field pl-11"
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="input-field sm:w-44"
+          >
+            <option value="Tất cả">Tất cả trạng thái</option>
+            <option value="Chưa thu">Chưa thu</option>
+            <option value="Đã thu">Đã thu</option>
+          </select>
+        </div>
+
         {/* Table */}
         <div className="card-surface overflow-hidden">
           <div className="overflow-x-auto">
@@ -243,25 +295,33 @@ export default function FinesPage() {
                       Đang tải...
                     </td>
                   </tr>
-                ) : fines.length === 0 ? (
+                ) : filtered.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
-                      Chưa có khoản phạt nào.
+                      Không có khoản phạt phù hợp.
                     </td>
                   </tr>
                 ) : (
-                  fines.map((f) => (
+                  filtered.map((f) => (
                     <tr key={f.id} className="hover:bg-slate-50/70">
                       <td className="px-5 py-3.5 font-mono text-xs font-bold text-slate-700">
                         {f.id}
                         {f.loanId && (
-                          <span className="block text-[11px] font-normal text-slate-400">
+                          <Link
+                            href={`/loans/${encodeURIComponent(f.loanId)}`}
+                            className="block text-[11px] font-normal text-blue-600 hover:underline"
+                          >
                             Phiếu: {f.loanId}
-                          </span>
+                          </Link>
                         )}
                       </td>
                       <td className="px-5 py-3.5 font-semibold text-slate-900">
-                        {f.readerName}
+                        <Link
+                          href={`/readers/${encodeURIComponent(f.readerId)}`}
+                          className="hover:text-blue-600"
+                        >
+                          {f.readerName}
+                        </Link>
                       </td>
                       <td className="px-5 py-3.5 text-slate-600 max-w-xs">
                         {f.reason}
@@ -272,16 +332,28 @@ export default function FinesPage() {
                       <td className="px-5 py-3.5">
                         <StatusBadge status={f.status} />
                       </td>
-                      <td className="px-5 py-3.5 text-right">
-                        {f.status === 'Chưa thu' && (
-                          <button
-                            type="button"
-                            onClick={() => handleMarkPaid(f.id)}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
-                          >
-                            <CheckCircle2 className="w-3.5 h-3.5" /> Đánh dấu đã thu
-                          </button>
-                        )}
+                      <td className="px-5 py-3.5">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {f.status === 'Chưa thu' && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => handleMarkPaid(f.id)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600 text-white hover:bg-emerald-700"
+                              >
+                                <CheckCircle2 className="w-3.5 h-3.5" /> Đã thu
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteFine(f.id)}
+                                className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
+                                title="Hủy / Miễn phạt"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </>
+                          )}
+                        </div>
                       </td>
                     </tr>
                   ))

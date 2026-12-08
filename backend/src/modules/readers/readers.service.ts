@@ -6,13 +6,14 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { Reader } from '@prisma/client';
+import { FineStatus, LoanStatus, Prisma, Reader } from '@prisma/client';
 import {
   IReaderRepository,
   READER_REPOSITORY,
 } from './repositories/reader.repository.interface';
 import { CreateReaderDto, UpdateReaderDto } from './dto/reader.dto';
 import { DomainIdFactory } from '../../core/factories/domain-id.factory';
+import { BorrowingPolicyFactory } from '../../core/strategies/borrowing-policy.strategy';
 import {
   FineStatusMapper,
   LoanStatusMapper,
@@ -31,10 +32,12 @@ export class ReadersService {
     @Inject(READER_REPOSITORY)
     private readonly readerRepository: IReaderRepository,
     private readonly idFactory: DomainIdFactory,
+    private readonly borrowingPolicyFactory: BorrowingPolicyFactory,
     private readonly eventEmitter: EventEmitter2,
   ) {}
 
   private serialize(reader: Reader) {
+    const policy = this.borrowingPolicyFactory.getPolicy(reader.type);
     return {
       id: reader.id,
       name: reader.name,
@@ -45,9 +48,28 @@ export class ReadersService {
       typeEnum: reader.type,
       status: ReaderStatusMapper.toLabel(reader.status),
       statusEnum: reader.status,
+      maxConcurrentBooks: policy.maxConcurrentBooks,
+      defaultLoanDays: policy.defaultLoanDays,
       createdAt: reader.createdAt,
       updatedAt: reader.updatedAt,
     };
+  }
+
+  private handleUniqueError(error: unknown): never {
+    if (
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === 'P2002'
+    ) {
+      const fields = (error.meta?.target as string[]) || [];
+      if (fields.includes('email')) {
+        throw new ConflictException('Email độc giả này đã được đăng ký.');
+      }
+      if (fields.includes('card')) {
+        throw new ConflictException('Số thẻ thư viện này đã tồn tại.');
+      }
+      throw new ConflictException('Thông tin độc giả bị trùng lặp.');
+    }
+    throw error;
   }
 
   async findAll() {
@@ -60,8 +82,22 @@ export class ReadersService {
     if (!reader) {
       throw new NotFoundException(`Không tìm thấy độc giả ${id}`);
     }
+
+    const activeLoans = (reader.loans || []).filter(
+      (l: any) => l.status !== LoanStatus.RETURNED,
+    );
+    const currentlyBorrowedBooks = activeLoans.reduce(
+      (sum: number, l: any) => sum + (l.items?.length ?? 0),
+      0,
+    );
+    const unpaidFinesTotal = (reader.fines || [])
+      .filter((f: any) => f.status === FineStatus.UNPAID)
+      .reduce((sum: number, f: any) => sum + f.amount, 0);
+
     return {
       ...this.serialize(reader),
+      currentlyBorrowedBooks,
+      unpaidFinesTotal,
       loans: (reader.loans || []).map((loan: any) => ({
         id: loan.id,
         date: loan.loanDate.toISOString().slice(0, 10),
@@ -93,28 +129,32 @@ export class ReadersService {
       throw new ConflictException(`Mã độc giả ${id} đã tồn tại`);
     }
 
-    const reader = await this.readerRepository.create({
-      id,
-      name: dto.name,
-      card: dto.card || this.idFactory.createLibraryCardNumber(),
-      phone: dto.phone,
-      email: dto.email,
-      type: ReaderTypeMapper.fromInput(dto.type),
-      status: ReaderStatusMapper.fromInput(dto.status),
-    });
+    try {
+      const reader = await this.readerRepository.create({
+        id,
+        name: dto.name,
+        card: dto.card || this.idFactory.createLibraryCardNumber(),
+        phone: dto.phone,
+        email: dto.email,
+        type: ReaderTypeMapper.fromInput(dto.type),
+        status: ReaderStatusMapper.fromInput(dto.status),
+      });
 
-    this.eventEmitter.emit(
-      DomainEvents.AUDIT_RECORDED,
-      new AuditEventPayload(
-        'Thêm độc giả',
-        `Mã độc giả: ${reader.id} - ${reader.name}`,
-        actor?.name ?? 'System',
-        actor?.email,
-        actor?.id,
-      ),
-    );
+      this.eventEmitter.emit(
+        DomainEvents.AUDIT_RECORDED,
+        new AuditEventPayload(
+          'Thêm độc giả',
+          `Mã độc giả: ${reader.id} - ${reader.name}`,
+          actor?.name ?? 'System',
+          actor?.email,
+          actor?.id,
+        ),
+      );
 
-    return this.serialize(reader);
+      return this.serialize(reader);
+    } catch (error) {
+      this.handleUniqueError(error);
+    }
   }
 
   async update(id: string, dto: UpdateReaderDto, actor?: AuthenticatedUser) {
@@ -123,31 +163,35 @@ export class ReadersService {
       throw new NotFoundException(`Không tìm thấy độc giả ${id}`);
     }
 
-    const reader = await this.readerRepository.update(id, {
-      ...(dto.name !== undefined && { name: dto.name }),
-      ...(dto.card !== undefined && { card: dto.card }),
-      ...(dto.phone !== undefined && { phone: dto.phone }),
-      ...(dto.email !== undefined && { email: dto.email }),
-      ...(dto.type !== undefined && {
-        type: ReaderTypeMapper.fromInput(dto.type),
-      }),
-      ...(dto.status !== undefined && {
-        status: ReaderStatusMapper.fromInput(dto.status),
-      }),
-    });
+    try {
+      const reader = await this.readerRepository.update(id, {
+        ...(dto.name !== undefined && { name: dto.name }),
+        ...(dto.card !== undefined && { card: dto.card }),
+        ...(dto.phone !== undefined && { phone: dto.phone }),
+        ...(dto.email !== undefined && { email: dto.email }),
+        ...(dto.type !== undefined && {
+          type: ReaderTypeMapper.fromInput(dto.type),
+        }),
+        ...(dto.status !== undefined && {
+          status: ReaderStatusMapper.fromInput(dto.status),
+        }),
+      });
 
-    this.eventEmitter.emit(
-      DomainEvents.AUDIT_RECORDED,
-      new AuditEventPayload(
-        'Cập nhật độc giả',
-        `Mã độc giả: ${reader.id} - ${reader.name}`,
-        actor?.name ?? 'System',
-        actor?.email,
-        actor?.id,
-      ),
-    );
+      this.eventEmitter.emit(
+        DomainEvents.AUDIT_RECORDED,
+        new AuditEventPayload(
+          'Cập nhật độc giả',
+          `Mã độc giả: ${reader.id} - ${reader.name} (${ReaderStatusMapper.toLabel(reader.status)})`,
+          actor?.name ?? 'System',
+          actor?.email,
+          actor?.id,
+        ),
+      );
 
-    return this.serialize(reader);
+      return this.serialize(reader);
+    } catch (error) {
+      this.handleUniqueError(error);
+    }
   }
 
   async remove(id: string, actor?: AuthenticatedUser) {

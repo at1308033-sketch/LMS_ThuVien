@@ -13,6 +13,7 @@ describe('BooksService (Repository Pattern + DIP + Observer Pattern)', () => {
     mockRepo = {
       findAll: jest.fn(),
       findById: jest.fn(),
+      findDetailById: jest.fn(),
       search: jest.fn(),
       create: jest.fn(),
       update: jest.fn(),
@@ -73,7 +74,7 @@ describe('BooksService (Repository Pattern + DIP + Observer Pattern)', () => {
   });
 
   it('throws NotFoundException when fetching a non-existent book', async () => {
-    mockRepo.findById.mockResolvedValue(null);
+    mockRepo.findDetailById.mockResolvedValue(null);
     await expect(service.findOne('BK-0000')).rejects.toThrow(NotFoundException);
   });
 });

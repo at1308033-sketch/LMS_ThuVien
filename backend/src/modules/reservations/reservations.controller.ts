@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Patch,
@@ -46,5 +47,18 @@ export class ReservationsController {
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     return this.reservationsService.updateStatus(id, dto, user);
+  }
+
+  @Post(':id/fulfill')
+  fulfill(
+    @Param('id') id: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.reservationsService.fulfillToLoan(id, user);
+  }
+
+  @Delete(':id')
+  remove(@Param('id') id: string, @CurrentUser() user?: AuthenticatedUser) {
+    return this.reservationsService.remove(id, user);
   }
 }

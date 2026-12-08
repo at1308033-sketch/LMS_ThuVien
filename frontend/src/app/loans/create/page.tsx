@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Info } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
@@ -17,14 +17,15 @@ export default function LoansCreatePage() {
   const [submitting, setSubmitting] = useState(false);
 
   const today = new Date().toISOString().slice(0, 10);
-  const dueDefault = new Date(Date.now() + 14 * 86400000)
-    .toISOString()
-    .slice(0, 10);
+  const addDays = (baseDate: string, days: number) =>
+    new Date(new Date(baseDate).getTime() + days * 86400000)
+      .toISOString()
+      .slice(0, 10);
 
   const [readerId, setReaderId] = useState('');
   const [selectedBooks, setSelectedBooks] = useState<string[]>([]);
   const [date, setDate] = useState(today);
-  const [due, setDue] = useState(dueDefault);
+  const [due, setDue] = useState(addDays(today, 14));
   const [notes, setNotes] = useState('');
 
   useEffect(() => {
@@ -33,6 +34,16 @@ export default function LoansCreatePage() {
       setBooks(b.filter((x) => x.status === 'Sẵn sàng'));
     });
   }, []);
+
+  const selectedReader = readers.find((r) => r.id === readerId);
+
+  const handleReaderChange = (nextId: string) => {
+    setReaderId(nextId);
+    const found = readers.find((r) => r.id === nextId);
+    if (found?.defaultLoanDays) {
+      setDue(addDays(date, found.defaultLoanDays));
+    }
+  };
 
   const toggleBook = (code: string) => {
     setSelectedBooks((prev) =>
@@ -71,7 +82,7 @@ export default function LoansCreatePage() {
   return (
     <AppShell
       title="Tạo phiếu mượn sách"
-      subtitle="Hệ thống tự động kiểm tra trạng thái thẻ độc giả và trạng thái sách (State Pattern)"
+      subtitle="Kiểm tra hạn mức mượn (Borrowing Policy Strategy), nợ phạt và trạng thái sách (State Pattern)"
       actions={
         <Link href="/loans" className="btn-secondary">
           <ArrowLeft className="w-4 h-4" /> Danh sách phiếu
@@ -91,7 +102,7 @@ export default function LoansCreatePage() {
             <select
               required
               value={readerId}
-              onChange={(e) => setReaderId(e.target.value)}
+              onChange={(e) => handleReaderChange(e.target.value)}
               className="input-field"
             >
               <option value="">-- Chọn độc giả --</option>
@@ -103,6 +114,19 @@ export default function LoansCreatePage() {
             </select>
           </div>
 
+          {selectedReader && (
+            <div className="p-3.5 rounded-xl bg-blue-50 border border-blue-200 flex items-center gap-2.5 text-xs text-blue-900">
+              <Info className="w-4 h-4 text-blue-600 shrink-0" />
+              <span>
+                Chính sách nhóm <strong>{selectedReader.type}</strong>: mượn tối đa{' '}
+                <strong>{selectedReader.maxConcurrentBooks ?? 5} cuốn</strong> cùng
+                lúc, thời hạn chuẩn{' '}
+                <strong>{selectedReader.defaultLoanDays ?? 14} ngày</strong> (đã tự
+                động điền hạn trả).
+              </span>
+            </div>
+          )}
+
           <div className="grid sm:grid-cols-2 gap-4">
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
@@ -112,13 +136,18 @@ export default function LoansCreatePage() {
                 type="date"
                 required
                 value={date}
-                onChange={(e) => setDate(e.target.value)}
+                onChange={(e) => {
+                  setDate(e.target.value);
+                  if (selectedReader?.defaultLoanDays) {
+                    setDue(addDays(e.target.value, selectedReader.defaultLoanDays));
+                  }
+                }}
                 className="input-field"
               />
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Hạn trả (mặc định 14 ngày) *
+                Hạn trả *
               </label>
               <input
                 type="date"

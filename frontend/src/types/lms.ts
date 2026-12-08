@@ -6,6 +6,16 @@ export interface AuthUser {
   accessToken?: string;
 }
 
+export interface StaffUser {
+  id: number;
+  name: string;
+  email: string;
+  role: string;
+  roleEnum?: string;
+  createdLoansCount: number;
+  createdAt: string;
+}
+
 export interface Book {
   code: string;
   cover?: string | null;
@@ -21,6 +31,21 @@ export interface Book {
   supplierName?: string | null;
   createdAt?: string;
   updatedAt?: string;
+  loanHistory?: Array<{
+    loanId: string;
+    readerId?: string;
+    readerName: string;
+    date?: string;
+    due?: string;
+    status: string;
+  }>;
+  reservations?: Array<{
+    id: string;
+    readerName: string;
+    email: string;
+    status: string;
+    date: string;
+  }>;
 }
 
 export interface Reader {
@@ -33,6 +58,10 @@ export interface Reader {
   typeEnum?: string;
   status: string;
   statusEnum?: string;
+  maxConcurrentBooks?: number;
+  defaultLoanDays?: number;
+  currentlyBorrowedBooks?: number;
+  unpaidFinesTotal?: number;
   loans?: Array<{
     id: string;
     date: string;
@@ -76,6 +105,7 @@ export interface Loan {
   bookDetails?: LoanBookDetail[];
   fines?: Fine[];
   generatedFine?: Fine | null;
+  waitingReservationsCount?: number;
 }
 
 export interface Fine {
@@ -108,6 +138,7 @@ export interface Reservation {
   id: string;
   bookCode: string;
   bookTitle?: string;
+  bookStatus?: string;
   readerId?: string | null;
   readerName: string;
   email: string;
@@ -115,6 +146,7 @@ export interface Reservation {
   notifyMethod?: string;
   notes?: string | null;
   status: string;
+  statusEnum?: string;
   date: string;
 }
 
@@ -160,6 +192,7 @@ export interface ReportSummary {
   loans: number;
   activeLoans: number;
   overdueLoans: number;
+  pendingReservations?: number;
   fines: number;
   unpaidFines: number;
   bookStatus: {
@@ -168,6 +201,26 @@ export interface ReportSummary {
     maintenance: number;
   };
   categories: Array<{ name: string; count: number }>;
+  topBooks?: Array<{
+    code: string;
+    title: string;
+    author: string;
+    borrowCount: number;
+  }>;
+  topReaders?: Array<{
+    id: string;
+    name: string;
+    card: string;
+    loanCount: number;
+  }>;
+  overdueList?: Array<{
+    id: string;
+    readerId: string;
+    readerName: string;
+    due: string;
+    overdueDays: number;
+    bookCount: number;
+  }>;
 }
 
 export interface MonthlyLoansReport {

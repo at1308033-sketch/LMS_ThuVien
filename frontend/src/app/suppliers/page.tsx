@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Eye, Edit3, Trash2, X } from 'lucide-react';
+import { Plus, Eye, Edit3, Trash2, Search, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useToast } from '@/context/ToastContext';
@@ -13,6 +13,8 @@ export default function SuppliersPage() {
   const { showToast } = useToast();
   const [suppliers, setSuppliers] = useState<Supplier[]>([]);
   const [loading, setLoading] = useState(true);
+  const [q, setQ] = useState('');
+  const [statusFilter, setStatusFilter] = useState('Tất cả');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [form, setForm] = useState({
@@ -36,6 +38,21 @@ export default function SuppliersPage() {
   useEffect(() => {
     loadData();
   }, []);
+
+  const filtered = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    return suppliers.filter((s) => {
+      const matchStatus =
+        statusFilter === 'Tất cả' || s.status === statusFilter;
+      const matchQ =
+        !query ||
+        s.id.toLowerCase().includes(query) ||
+        s.name.toLowerCase().includes(query) ||
+        s.contact.toLowerCase().includes(query) ||
+        s.email.toLowerCase().includes(query);
+      return matchStatus && matchQ;
+    });
+  }, [suppliers, q, statusFilter]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -101,7 +118,30 @@ export default function SuppliersPage() {
         </button>
       }
     >
-      <div className="card-surface overflow-hidden">
+      <div className="space-y-5">
+        <div className="card-surface p-4 flex flex-col sm:flex-row gap-3">
+          <div className="relative flex-1">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={q}
+              onChange={(e) => setQ(e.target.value)}
+              placeholder="Tìm theo mã, tên nhà cung cấp, người liên hệ, email..."
+              className="input-field pl-11"
+            />
+          </div>
+          <select
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value)}
+            className="input-field sm:w-48"
+          >
+            <option value="Tất cả">Tất cả trạng thái</option>
+            <option value="Đang hợp tác">Đang hợp tác</option>
+            <option value="Tạm dừng">Tạm dừng</option>
+          </select>
+        </div>
+
+        <div className="card-surface overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left text-sm">
             <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
@@ -121,8 +161,14 @@ export default function SuppliersPage() {
                     Đang tải...
                   </td>
                 </tr>
+              ) : filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                    Không tìm thấy nhà cung cấp phù hợp.
+                  </td>
+                </tr>
               ) : (
-                suppliers.map((s) => (
+                filtered.map((s) => (
                   <tr key={s.id} className="hover:bg-slate-50/70">
                     <td className="px-5 py-3.5 font-mono text-xs font-bold text-slate-700">
                       {s.id}
@@ -177,6 +223,7 @@ export default function SuppliersPage() {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
 
       {modalOpen && (

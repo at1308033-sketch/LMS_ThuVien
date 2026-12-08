@@ -14,6 +14,8 @@ import {
   Bell,
   BarChart3,
   ShieldCheck,
+  BookmarkCheck,
+  UserCog,
   PlusCircle,
   RotateCcw,
   CalendarClock,
@@ -32,12 +34,14 @@ const mainMenu = [
   { label: 'Tra cứu tài liệu', href: '/search', icon: Search },
   { label: 'Quản lý sách', href: '/catalog', icon: BookOpen },
   { label: 'Mượn trả', href: '/loans', icon: ClipboardList },
+  { label: 'Đặt trước sách', href: '/reservations', icon: BookmarkCheck },
   { label: 'Độc giả', href: '/readers', icon: Users },
   { label: 'Tiền phạt', href: '/fines', icon: Banknote },
   { label: 'Nhà cung cấp', href: '/suppliers', icon: Truck },
   { label: 'Thông báo', href: '/notifications', icon: Bell },
   { label: 'Báo cáo', href: '/reports', icon: BarChart3 },
   { label: 'Audit Log', href: '/audit-log', icon: ShieldCheck },
+  { label: 'Nhân sự (Admin)', href: '/users', icon: UserCog, adminOnly: true },
 ];
 
 const loanSubmenu = [
@@ -121,7 +125,9 @@ export function AppShell({
       </div>
 
       <nav className="flex-1 overflow-y-auto px-3 py-4 space-y-1">
-        {mainMenu.map((item) => {
+        {mainMenu
+          .filter((item) => !item.adminOnly || user.role === 'admin')
+          .map((item) => {
           const Icon = item.icon;
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (

@@ -3,33 +3,67 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { ArrowLeft, Mail, Phone, User } from 'lucide-react';
+import { ArrowLeft, Mail, Phone, User, RefreshCw } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
-import { api } from '@/services/api';
+import { useToast } from '@/context/ToastContext';
+import { api, getErrorMessage } from '@/services/api';
 import type { Supplier } from '@/types/lms';
 
 export default function SupplierDetailPage() {
   const params = useParams<{ id: string }>();
+  const { showToast } = useToast();
   const id = decodeURIComponent(params.id);
   const [supplier, setSupplier] = useState<Supplier | null>(null);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
+  const loadSupplier = () => {
+    setLoading(true);
     api
       .getSupplierById(id)
       .then(setSupplier)
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSupplier();
   }, [id]);
+
+  const handleToggleStatus = async () => {
+    if (!supplier) return;
+    const nextStatus =
+      supplier.status === 'Đang hợp tác' ? 'Tạm dừng' : 'Đang hợp tác';
+    try {
+      await api.updateSupplier(supplier.id, { status: nextStatus });
+      showToast(`Đã chuyển trạng thái hợp tác sang "${nextStatus}"`, 'success');
+      loadSupplier();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    }
+  };
 
   return (
     <AppShell
       title="Chi tiết nhà cung cấp"
       subtitle={`Mã đối tác: ${id}`}
       actions={
-        <Link href="/suppliers" className="btn-secondary">
-          <ArrowLeft className="w-4 h-4" /> Quay lại
-        </Link>
+        <div className="flex items-center gap-2">
+          {supplier && (
+            <button
+              type="button"
+              onClick={handleToggleStatus}
+              className="btn-secondary"
+            >
+              <RefreshCw className="w-4 h-4" />
+              {supplier.status === 'Đang hợp tác'
+                ? 'Tạm dừng hợp tác'
+                : 'Kích hoạt hợp tác'}
+            </button>
+          )}
+          <Link href="/suppliers" className="btn-secondary">
+            <ArrowLeft className="w-4 h-4" /> Quay lại
+          </Link>
+        </div>
       }
     >
       {loading ? (

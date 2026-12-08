@@ -11,6 +11,7 @@ import type {
   Reader,
   ReportSummary,
   Reservation,
+  StaffUser,
   Supplier,
 } from '@/types/lms';
 
@@ -153,6 +154,8 @@ export const api = {
     unwrap<Fine>(client.post('/fines', payload)),
   markFinePaid: (id: string) =>
     unwrap<Fine>(client.patch(`/fines/${encodeURIComponent(id)}/paid`)),
+  deleteFine: (id: string) =>
+    unwrap<{ message: string }>(client.delete(`/fines/${encodeURIComponent(id)}`)),
 
   // Reservations
   getReservations: () => unwrap<Reservation[]>(client.get('/reservations')),
@@ -164,6 +167,23 @@ export const api = {
     unwrap<Reservation>(
       client.patch(`/reservations/${encodeURIComponent(id)}/status`, { status }),
     ),
+  fulfillReservation: (id: string) =>
+    unwrap<{ message: string; loanId: string; reservation: Reservation }>(
+      client.post(`/reservations/${encodeURIComponent(id)}/fulfill`),
+    ),
+  deleteReservation: (id: string) =>
+    unwrap<{ message: string }>(
+      client.delete(`/reservations/${encodeURIComponent(id)}`),
+    ),
+
+  // Users (Admin RBAC)
+  getUsers: () => unwrap<StaffUser[]>(client.get('/users')),
+  createUser: (payload: Record<string, unknown>) =>
+    unwrap<StaffUser>(client.post('/users', payload)),
+  updateUser: (id: number, payload: Record<string, unknown>) =>
+    unwrap<StaffUser>(client.put(`/users/${id}`, payload)),
+  deleteUser: (id: number) =>
+    unwrap<{ message: string }>(client.delete(`/users/${id}`)),
 
   // Suppliers
   getSuppliers: () => unwrap<Supplier[]>(client.get('/suppliers')),
@@ -178,12 +198,18 @@ export const api = {
 
   // Notifications
   getNotifications: () => unwrap<NotificationItem[]>(client.get('/notifications')),
+  createNotification: (payload: { title: string; message: string; type?: string }) =>
+    unwrap<NotificationItem>(client.post('/notifications', payload)),
   markNotificationRead: (id: string) =>
     unwrap<NotificationItem>(
       client.patch(`/notifications/${encodeURIComponent(id)}/read`),
     ),
   markAllNotificationsRead: () =>
     unwrap<{ message: string }>(client.patch('/notifications/read-all')),
+  deleteNotification: (id: string) =>
+    unwrap<{ message: string }>(
+      client.delete(`/notifications/${encodeURIComponent(id)}`),
+    ),
 
   // Audit logs
   getAuditLogs: () => unwrap<AuditLogItem[]>(client.get('/audit-logs')),

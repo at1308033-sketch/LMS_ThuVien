@@ -13,6 +13,7 @@ import { SuppliersModule } from './modules/suppliers/suppliers.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { ReportsModule } from './modules/reports/reports.module';
+import { UsersModule } from './modules/users/users.module';
 
 @Controller()
 class RootController {
@@ -55,6 +56,7 @@ class HealthController {
     NotificationsModule,
     AuditLogsModule,
     ReportsModule,
+    UsersModule,
   ],
   controllers: [RootController, HealthController],
 })

@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
 import { FineStatus } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
@@ -122,5 +126,35 @@ export class FinesService {
     );
 
     return this.serialize(updated);
+  }
+
+  async remove(id: string, actor?: AuthenticatedUser) {
+    const existing = await this.prisma.fine.findUnique({
+      where: { id },
+      include: { reader: true },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy khoản phạt ${id}`);
+    }
+    if (existing.status === FineStatus.PAID) {
+      throw new BadRequestException(
+        'Không thể xóa khoản phạt đã thu tiền để đảm bảo đối soát tài chính.',
+      );
+    }
+
+    await this.prisma.fine.delete({ where: { id } });
+
+    this.eventEmitter.emit(
+      DomainEvents.AUDIT_RECORDED,
+      new AuditEventPayload(
+        'Hủy / Miễn khoản phạt',
+        `Hủy khoản phạt ${id} (${existing.amount.toLocaleString('vi-VN')}đ) của ${existing.reader.name}`,
+        actor?.name ?? 'System',
+        actor?.email,
+        actor?.id,
+      ),
+    );
+
+    return { message: 'Đã hủy khoản phạt thành công' };
   }
 }

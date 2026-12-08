@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, Download } from 'lucide-react';
+import { BarChart3, Download, AlertTriangle, Award, BookOpen } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { api } from '@/services/api';
 import type { ReportSummary } from '@/types/lms';
@@ -30,6 +30,7 @@ export default function ReportsPage() {
       ['Tổng phiếu mượn', summary.loans],
       ['Phiếu đang mở', summary.activeLoans],
       ['Phiếu trễ hạn', summary.overdueLoans],
+      ['Đặt trước đang chờ', summary.pendingReservations ?? 0],
       ['Tổng tiền phạt (VNĐ)', summary.fines],
       ['Tiền phạt chưa thu (VNĐ)', summary.unpaidFines],
     ];
@@ -46,7 +47,7 @@ export default function ReportsPage() {
   return (
     <AppShell
       title="Báo cáo tổng hợp"
-      subtitle="Tổng quan số liệu hoạt động thư viện từ NeonDB PostgreSQL"
+      subtitle="Phân tích kho sách, lưu thông, top tài liệu/độc giả và cảnh báo quá hạn từ NeonDB"
       actions={
         <div className="flex items-center gap-2">
           <Link href="/reports/charts" className="btn-secondary">
@@ -91,6 +92,9 @@ export default function ReportsPage() {
               <p className="text-3xl font-bold text-slate-900 mt-1">
                 {summary.loans}
               </p>
+              <p className="text-xs text-slate-500 mt-1">
+                {summary.pendingReservations ?? 0} phiếu đặt trước đang chờ
+              </p>
             </div>
             <div className="card-surface p-5">
               <p className="text-xs font-bold uppercase text-slate-500">
@@ -98,6 +102,9 @@ export default function ReportsPage() {
               </p>
               <p className="text-3xl font-bold text-rose-600 mt-1">
                 {summary.fines.toLocaleString('vi-VN')} đ
+              </p>
+              <p className="text-xs text-slate-500 mt-1">
+                Chưa thu: {summary.unpaidFines.toLocaleString('vi-VN')} đ
               </p>
             </div>
           </div>
@@ -166,6 +173,106 @@ export default function ReportsPage() {
                 ))}
               </div>
             </div>
+          </div>
+
+          {/* Top Books & Top Readers */}
+          <div className="grid lg:grid-cols-2 gap-6">
+            <div className="card-surface p-6 space-y-3">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <BookOpen className="w-4 h-4 text-blue-600" /> Top sách mượn nhiều nhất
+              </h3>
+              {!summary.topBooks || summary.topBooks.length === 0 ? (
+                <p className="text-sm text-slate-400">Chưa có dữ liệu lưu thông.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {summary.topBooks.map((b) => (
+                    <Link
+                      key={b.code}
+                      href={`/catalog/${encodeURIComponent(b.code)}`}
+                      className="py-2.5 flex items-center justify-between hover:bg-slate-50 px-2 rounded-lg"
+                    >
+                      <div className="min-w-0 pr-3">
+                        <p className="text-sm font-semibold text-slate-900 truncate">
+                          {b.title}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {b.code} • {b.author}
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 shrink-0">
+                        {b.borrowCount} lượt
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="card-surface p-6 space-y-3">
+              <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                <Award className="w-4 h-4 text-emerald-600" /> Top độc giả tích cực
+              </h3>
+              {!summary.topReaders || summary.topReaders.length === 0 ? (
+                <p className="text-sm text-slate-400">Chưa có dữ liệu mượn.</p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {summary.topReaders.map((r) => (
+                    <Link
+                      key={r.id}
+                      href={`/readers/${encodeURIComponent(r.id)}`}
+                      className="py-2.5 flex items-center justify-between hover:bg-slate-50 px-2 rounded-lg"
+                    >
+                      <div>
+                        <p className="text-sm font-semibold text-slate-900">
+                          {r.name}
+                        </p>
+                        <p className="text-xs text-slate-500">
+                          {r.id} • {r.card}
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700">
+                        {r.loanCount} phiếu
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Overdue alerts */}
+          <div className="card-surface p-6 space-y-3">
+            <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+              <AlertTriangle className="w-4 h-4 text-rose-600" /> Phiếu mượn đang quá
+              hạn cần xử lý ({summary.overdueList?.length ?? 0})
+            </h3>
+            {!summary.overdueList || summary.overdueList.length === 0 ? (
+              <p className="text-sm text-slate-400">
+                Hiện không có phiếu mượn nào quá hạn.
+              </p>
+            ) : (
+              <div className="divide-y divide-slate-100">
+                {summary.overdueList.map((o) => (
+                  <Link
+                    key={o.id}
+                    href={`/loans/${encodeURIComponent(o.id)}`}
+                    className="py-3 flex items-center justify-between hover:bg-slate-50 px-2 rounded-lg"
+                  >
+                    <div>
+                      <p className="text-sm font-semibold text-slate-900">
+                        {o.id} — {o.readerName}
+                      </p>
+                      <p className="text-xs text-slate-500">
+                        Hạn trả: {o.due} • {o.bookCount} cuốn sách
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
+                      Trễ {o.overdueDays} ngày
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}

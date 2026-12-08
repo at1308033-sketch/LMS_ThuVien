@@ -25,6 +25,28 @@ export class PrismaBookRepository implements IBookRepository {
     });
   }
 
+  findDetailById(code: string) {
+    return this.prisma.book.findUnique({
+      where: { code },
+      include: {
+        supplier: true,
+        loanItems: {
+          orderBy: { id: 'desc' },
+          take: 10,
+          include: {
+            loan: {
+              include: { reader: true },
+            },
+          },
+        },
+        reservations: {
+          orderBy: { reservedAt: 'desc' },
+          take: 10,
+        },
+      },
+    });
+  }
+
   search(query?: string, category?: string, status?: string): Promise<Book[]> {
     const where: Prisma.BookWhereInput = {};
     if (query?.trim()) {
