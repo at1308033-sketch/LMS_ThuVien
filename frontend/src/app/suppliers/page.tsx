@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Plus, Eye, Edit3, Trash2, Search, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
 import type { Supplier } from '@/types/lms';
@@ -17,6 +18,8 @@ export default function SuppliersPage() {
   const [statusFilter, setStatusFilter] = useState('Tất cả');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<Supplier | null>(null);
+  const [deleting, setDeleting] = useState(false);
   const [form, setForm] = useState({
     name: '',
     contact: '',
@@ -97,14 +100,18 @@ export default function SuppliersPage() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Xác nhận xóa nhà cung cấp ${name}?`)) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.deleteSupplier(id);
-      showToast('Đã xóa nhà cung cấp', 'success');
+      await api.deleteSupplier(deleteTarget.id);
+      showToast(`Đã xóa nhà cung cấp ${deleteTarget.name}`, 'success');
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -210,7 +217,7 @@ export default function SuppliersPage() {
                         </button>
                         <button
                           type="button"
-                          onClick={() => handleDelete(s.id, s.name)}
+                          onClick={() => setDeleteTarget(s)}
                           className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -337,6 +344,16 @@ export default function SuppliersPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={!!deleteTarget}
+        title={`Xóa nhà cung cấp ${deleteTarget?.name ?? ''}?`}
+        description="Các đầu sách đã liên kết sẽ vẫn được giữ nguyên trong kho thư viện."
+        confirmLabel="Xóa nhà cung cấp"
+        variant="danger"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </AppShell>
   );
 }

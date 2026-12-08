@@ -1,9 +1,9 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowLeft, CheckCircle2, Info } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, Info, Search } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
@@ -24,6 +24,7 @@ export default function LoansCreatePage() {
 
   const [readerId, setReaderId] = useState('');
   const [selectedBooks, setSelectedBooks] = useState<string[]>([]);
+  const [bookSearch, setBookSearch] = useState('');
   const [date, setDate] = useState(today);
   const [due, setDue] = useState(addDays(today, 14));
   const [notes, setNotes] = useState('');
@@ -36,6 +37,17 @@ export default function LoansCreatePage() {
   }, []);
 
   const selectedReader = readers.find((r) => r.id === readerId);
+
+  const visibleBooks = useMemo(() => {
+    const q = bookSearch.trim().toLowerCase();
+    if (!q) return books;
+    return books.filter(
+      (b) =>
+        b.code.toLowerCase().includes(q) ||
+        b.title.toLowerCase().includes(q) ||
+        b.author.toLowerCase().includes(q),
+    );
+  }, [books, bookSearch]);
 
   const handleReaderChange = (nextId: string) => {
     setReaderId(nextId);
@@ -174,7 +186,7 @@ export default function LoansCreatePage() {
         </div>
 
         <div className="card-surface p-6 space-y-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
             <h3 className="text-base font-bold text-slate-900">
               2. Chọn sách mượn ({selectedBooks.length} cuốn đã chọn)
             </h3>
@@ -183,8 +195,19 @@ export default function LoansCreatePage() {
             </span>
           </div>
 
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+            <input
+              type="text"
+              value={bookSearch}
+              onChange={(e) => setBookSearch(e.target.value)}
+              placeholder="Lọc nhanh sách sẵn sàng theo mã, tên sách, tác giả..."
+              className="input-field pl-11"
+            />
+          </div>
+
           <div className="grid sm:grid-cols-2 gap-2.5 max-h-80 overflow-y-auto pr-1">
-            {books.map((book) => {
+            {visibleBooks.map((book) => {
               const checked = selectedBooks.includes(book.code);
               return (
                 <button

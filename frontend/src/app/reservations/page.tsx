@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
 import type { Reservation } from '@/types/lms';
@@ -22,6 +23,13 @@ export default function ReservationsPage() {
   const [statusFilter, setStatusFilter] = useState('Tất cả');
   const [q, setQ] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [confirmState, setConfirmState] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    variant: 'primary' | 'danger';
+    action: () => Promise<void>;
+  } | null>(null);
 
   const loadData = async () => {
     setLoading(true);
@@ -67,37 +75,49 @@ export default function ReservationsPage() {
     }
   };
 
-  const handleFulfill = async (r: Reservation) => {
-    if (
-      !confirm(
-        `Chuyển phiếu đặt ${r.id} (sách ${r.bookCode}) thành phiếu mượn cho ${r.readerName}?`,
-      )
-    )
-      return;
-    setBusyId(r.id);
-    try {
-      const res = await api.fulfillReservation(r.id);
-      showToast(res.message, 'success');
-      await loadData();
-    } catch (err) {
-      showToast(getErrorMessage(err, 'Không thể chuyển thành phiếu mượn'), 'error');
-    } finally {
-      setBusyId(null);
-    }
+  const handleFulfill = (r: Reservation) => {
+    setConfirmState({
+      title: `Chuyển đặt trước ${r.id} thành phiếu mượn?`,
+      description: `Hệ thống sẽ lập phiếu mượn cho độc giả ${r.readerName} với cuốn sách ${r.bookCode} và chuyển trạng thái sách sang Đang mượn.`,
+      confirmLabel: 'Lập phiếu mượn',
+      variant: 'primary',
+      action: async () => {
+        setBusyId(r.id);
+        try {
+          const res = await api.fulfillReservation(r.id);
+          showToast(res.message, 'success');
+          await loadData();
+        } catch (err) {
+          showToast(
+            getErrorMessage(err, 'Không thể chuyển thành phiếu mượn'),
+            'error',
+          );
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   };
 
-  const handleDelete = async (id: string) => {
-    if (!confirm(`Xóa phiếu đặt trước ${id}?`)) return;
-    setBusyId(id);
-    try {
-      await api.deleteReservation(id);
-      showToast('Đã xóa phiếu đặt trước', 'success');
-      await loadData();
-    } catch (err) {
-      showToast(getErrorMessage(err), 'error');
-    } finally {
-      setBusyId(null);
-    }
+  const handleDelete = (id: string) => {
+    setConfirmState({
+      title: `Xóa phiếu đặt trước ${id}?`,
+      description: 'Bản ghi đặt trước này sẽ bị xóa vĩnh viễn khỏi hệ thống.',
+      confirmLabel: 'Xóa',
+      variant: 'danger',
+      action: async () => {
+        setBusyId(id);
+        try {
+          await api.deleteReservation(id);
+          showToast('Đã xóa phiếu đặt trước', 'success');
+          await loadData();
+        } catch (err) {
+          showToast(getErrorMessage(err), 'error');
+        } finally {
+          setBusyId(null);
+        }
+      },
+    });
   };
 
   return (
@@ -266,6 +286,21 @@ export default function ReservationsPage() {
           </div>
         </div>
       </div>
+
+      <ConfirmModal
+        open={!!confirmState}
+        title={confirmState?.title ?? ''}
+        description={confirmState?.description ?? ''}
+        confirmLabel={confirmState?.confirmLabel}
+        variant={confirmState?.variant}
+        loading={!!busyId}
+        onConfirm={async () => {
+          if (!confirmState) return;
+          await confirmState.action();
+          setConfirmState(null);
+        }}
+        onCancel={() => setConfirmState(null)}
+      />
     </AppShell>
   );
 }

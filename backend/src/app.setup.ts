@@ -4,6 +4,7 @@ import { ExpressAdapter, NestExpressApplication } from '@nestjs/platform-express
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import express, { Express } from 'express';
 import { AppModule } from './app.module';
+import { PrismaExceptionFilter } from './core/filters/prisma-exception.filter';
 
 export function parseAllowedOrigins(): string[] | boolean {
   const raw = process.env.FRONTEND_URL;
@@ -23,6 +24,8 @@ export function configureNestApp(app: INestApplication): void {
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
   });
+
+  app.useGlobalFilters(new PrismaExceptionFilter());
 
   app.useGlobalPipes(
     new ValidationPipe({

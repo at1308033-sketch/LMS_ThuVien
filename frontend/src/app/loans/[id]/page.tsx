@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
 import type { FineCalculationResult, Loan } from '@/types/lms';
@@ -24,6 +25,7 @@ export default function LoanDetailPage() {
   const [finePreview, setFinePreview] = useState<FineCalculationResult | null>(null);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [returnModalOpen, setReturnModalOpen] = useState(false);
 
   const loadLoan = async () => {
     setLoading(true);
@@ -45,7 +47,7 @@ export default function LoanDetailPage() {
   }, [id]);
 
   const handleQuickReturn = async () => {
-    if (!loan || !confirm(`Xác nhận trả toàn bộ sách của phiếu ${loan.id}?`)) return;
+    if (!loan) return;
     setBusy(true);
     try {
       const res = await api.updateLoan(loan.id, {
@@ -58,6 +60,13 @@ export default function LoanDetailPage() {
           : 'Đã trả sách thành công!',
         'success',
       );
+      if (res.waitingReservationsCount && res.waitingReservationsCount > 0) {
+        showToast(
+          `Lưu ý: Có ${res.waitingReservationsCount} bạn đọc đang chờ nhận sách vừa trả!`,
+          'info',
+        );
+      }
+      setReturnModalOpen(false);
       await loadLoan();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
@@ -156,7 +165,7 @@ export default function LoanDetailPage() {
                 <button
                   type="button"
                   disabled={busy}
-                  onClick={handleQuickReturn}
+                  onClick={() => setReturnModalOpen(true)}
                   className="btn-primary"
                 >
                   <RotateCcw className="w-4 h-4" /> Trả sách ngay
@@ -246,6 +255,20 @@ export default function LoanDetailPage() {
           )}
         </div>
       )}
+      <ConfirmModal
+        open={returnModalOpen}
+        title={`Xác nhận trả sách cho phiếu ${loan?.id ?? ''}?`}
+        description={
+          finePreview && finePreview.amount > 0
+            ? `Phiếu đang quá hạn và sẽ tự động sinh khoản phạt ${finePreview.amount.toLocaleString('vi-VN')}đ (${finePreview.reason}).`
+            : 'Toàn bộ sách trong phiếu sẽ được trả về trạng thái Sẵn sàng.'
+        }
+        confirmLabel="Xác nhận trả sách"
+        variant="primary"
+        loading={busy}
+        onConfirm={handleQuickReturn}
+        onCancel={() => setReturnModalOpen(false)}
+      />
     </AppShell>
   );
 }

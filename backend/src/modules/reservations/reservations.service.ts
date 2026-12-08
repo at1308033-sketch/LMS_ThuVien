@@ -80,6 +80,20 @@ export class ReservationsService {
     const bookState = this.bookStateFactory.getState(book.status);
     bookState.assertCanReserve(book.code);
 
+    // Prevent duplicate active reservations for the same book & email
+    const duplicate = await this.prisma.reservation.findFirst({
+      where: {
+        bookCode: book.code,
+        email: { equals: dto.email, mode: 'insensitive' },
+        status: { in: [ReservationStatus.PENDING, ReservationStatus.NOTIFIED] },
+      },
+    });
+    if (duplicate) {
+      throw new BadRequestException(
+        `Email ${dto.email} đã có phiếu đặt trước đang mở (${duplicate.id}) cho cuốn sách ${book.code}.`,
+      );
+    }
+
     const reservation = await this.prisma.reservation.create({
       data: {
         id: this.idFactory.createId('RS'),

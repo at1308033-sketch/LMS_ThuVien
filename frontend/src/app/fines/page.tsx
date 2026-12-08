@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Plus, CheckCircle2, Calculator, Search, Trash2, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
 import type { Fine, FineCalculationResult, Reader } from '@/types/lms';
@@ -17,6 +18,8 @@ export default function FinesPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState('Tất cả');
   const [q, setQ] = useState('');
+  const [deleteTarget, setDeleteTarget] = useState<Fine | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   // Manual create form
   const [form, setForm] = useState({
@@ -86,14 +89,18 @@ export default function FinesPage() {
     }
   };
 
-  const handleDeleteFine = async (id: string) => {
-    if (!confirm(`Xác nhận hủy/miễn khoản phạt ${id}?`)) return;
+  const confirmDeleteFine = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.deleteFine(id);
-      showToast(`Đã hủy khoản phạt ${id}`, 'success');
+      await api.deleteFine(deleteTarget.id);
+      showToast(`Đã hủy khoản phạt ${deleteTarget.id}`, 'success');
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -345,7 +352,7 @@ export default function FinesPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleDeleteFine(f.id)}
+                                onClick={() => setDeleteTarget(f)}
                                 className="p-2 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50"
                                 title="Hủy / Miễn phạt"
                               >
@@ -440,6 +447,16 @@ export default function FinesPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={!!deleteTarget}
+        title={`Hủy / Miễn khoản phạt ${deleteTarget?.id ?? ''}?`}
+        description={`Xác nhận miễn khoản phạt ${(deleteTarget?.amount ?? 0).toLocaleString('vi-VN')}đ của độc giả ${deleteTarget?.readerName ?? ''}. Hành động này sẽ được ghi vào Nhật ký hệ thống.`}
+        confirmLabel="Xác nhận hủy"
+        variant="danger"
+        loading={deleting}
+        onConfirm={confirmDeleteFine}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </AppShell>
   );
 }

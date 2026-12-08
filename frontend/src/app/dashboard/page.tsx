@@ -9,6 +9,8 @@ import {
   AlertTriangle,
   Plus,
   RotateCcw,
+  CalendarClock,
+  BookmarkCheck,
   ArrowRight,
   Bell,
 } from 'lucide-react';
@@ -22,7 +24,8 @@ import {
 } from 'chart.js';
 import { Bar } from 'react-chartjs-2';
 import { AppShell } from '@/components/AppShell';
-import { api } from '@/services/api';
+import { ErrorState } from '@/components/ErrorState';
+import { api, getErrorMessage } from '@/services/api';
 import type { MonthlyLoansReport, NotificationItem, ReportSummary } from '@/types/lms';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Tooltip, Legend);
@@ -35,8 +38,11 @@ export default function DashboardPage() {
   });
   const [notifications, setNotifications] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadData = () => {
+    setLoading(true);
+    setError(null);
     Promise.all([
       api.getReportSummary(),
       api.getMonthlyLoans(),
@@ -47,15 +53,21 @@ export default function DashboardPage() {
         setMonthly(m);
         setNotifications(n.slice(0, 5));
       })
+      .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadData();
   }, []);
 
   const kpis = [
     {
       label: 'Tổng số đầu sách',
       value: summary?.books ?? 0,
-      sub: `${summary?.bookStatus.available ?? 0} sẵn sàng`,
+      sub: `${summary?.bookStatus.available ?? 0} sẵn sàng • ${summary?.bookStatus.maintenance ?? 0} bảo trì`,
       icon: BookOpen,
+      href: '/catalog',
       color: 'bg-blue-50 text-blue-600',
     },
     {
@@ -63,13 +75,15 @@ export default function DashboardPage() {
       value: summary?.bookStatus.borrowed ?? 0,
       sub: `${summary?.activeLoans ?? 0} phiếu đang mở`,
       icon: BookMarked,
+      href: '/loans',
       color: 'bg-indigo-50 text-indigo-600',
     },
     {
       label: 'Tổng độc giả',
       value: summary?.readers ?? 0,
-      sub: 'Thành viên thư viện',
+      sub: `${summary?.pendingReservations ?? 0} phiếu đặt trước chờ xử lý`,
       icon: Users,
+      href: '/readers',
       color: 'bg-emerald-50 text-emerald-600',
     },
     {
@@ -77,14 +91,46 @@ export default function DashboardPage() {
       value: summary?.overdueLoans ?? 0,
       sub: `${(summary?.unpaidFines ?? 0).toLocaleString('vi-VN')}đ phạt chưa thu`,
       icon: AlertTriangle,
+      href: '/fines',
       color: 'bg-rose-50 text-rose-600',
+    },
+  ];
+
+  const quickActions = [
+    {
+      label: 'Tạo phiếu mượn',
+      desc: 'Lập phiếu kiểm tra hạn mức & trạng thái',
+      href: '/loans/create',
+      icon: Plus,
+      tint: 'bg-blue-50 text-blue-600',
+    },
+    {
+      label: 'Trả sách & Tính phạt',
+      desc: 'Tự động tính phạt qua Strategy Pattern',
+      href: '/loans/return',
+      icon: RotateCcw,
+      tint: 'bg-emerald-50 text-emerald-600',
+    },
+    {
+      label: 'Gia hạn mượn',
+      desc: 'Kiểm soát tối đa 2 lần gia hạn',
+      href: '/loans/renew',
+      icon: CalendarClock,
+      tint: 'bg-indigo-50 text-indigo-600',
+    },
+    {
+      label: 'Quản lý đặt trước',
+      desc: `${summary?.pendingReservations ?? 0} yêu cầu đang chờ xử lý`,
+      href: '/reservations',
+      icon: BookmarkCheck,
+      tint: 'bg-amber-50 text-amber-600',
     },
   ];
 
   return (
     <AppShell
       title="Tổng quan hệ thống"
-      subtitle="Theo dõi lưu thông sách, độc giả và cảnh báo trễ hạn thời gian thực"
+      subtitle="Theo dõi lưu thông sách, độc giả, đặt trước và cảnh báo trễ hạn thời gian thực"
       actions={
         <div className="flex items-center gap-2">
           <Link href="/loans/create" className="btn-primary text-xs sm:text-sm">
@@ -99,11 +145,19 @@ export default function DashboardPage() {
         </div>
       }
     >
-      {loading ? (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-          {[1, 2, 3, 4].map((i) => (
-            <div key={i} className="card-surface p-6 h-32 animate-pulse bg-slate-100" />
-          ))}
+      {error ? (
+        <ErrorState message={error} onRetry={loadData} />
+      ) : loading ? (
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {[1, 2, 3, 4].map((i) => (
+              <div key={i} className="card-surface p-6 h-32 animate-pulse bg-slate-100" />
+            ))}
+          </div>
+          <div className="grid lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-8 card-surface h-80 animate-pulse bg-slate-100" />
+            <div className="lg:col-span-4 card-surface h-80 animate-pulse bg-slate-100" />
+          </div>
         </div>
       ) : (
         <div className="space-y-6">
@@ -112,21 +166,48 @@ export default function DashboardPage() {
             {kpis.map((kpi) => {
               const Icon = kpi.icon;
               return (
-                <div
+                <Link
                   key={kpi.label}
-                  className="card-surface p-5 hover:border-blue-300 transition"
+                  href={kpi.href}
+                  className="card-surface p-5 hover:border-blue-300 hover:shadow-md transition group"
                 >
                   <div className="flex items-center justify-between mb-3">
                     <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
                       {kpi.label}
                     </span>
-                    <div className={`p-2 rounded-xl ${kpi.color}`}>
+                    <div
+                      className={`p-2 rounded-xl ${kpi.color} group-hover:scale-105 transition`}
+                    >
                       <Icon className="w-4 h-4" />
                     </div>
                   </div>
                   <p className="text-3xl font-bold text-slate-900">{kpi.value}</p>
                   <p className="text-xs text-slate-500 mt-1">{kpi.sub}</p>
-                </div>
+                </Link>
+              );
+            })}
+          </div>
+
+          {/* Quick Actions */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            {quickActions.map((qa) => {
+              const Icon = qa.icon;
+              return (
+                <Link
+                  key={qa.href}
+                  href={qa.href}
+                  className="card-surface p-4 flex items-center gap-3.5 hover:border-blue-300 hover:bg-blue-50/20 transition"
+                >
+                  <div className={`p-2.5 rounded-xl shrink-0 ${qa.tint}`}>
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="text-sm font-bold text-slate-900 truncate">
+                      {qa.label}
+                    </p>
+                    <p className="text-xs text-slate-500 truncate">{qa.desc}</p>
+                  </div>
+                </Link>
               );
             })}
           </div>
@@ -147,7 +228,7 @@ export default function DashboardPage() {
                   href="/reports/charts"
                   className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
                 >
-                  Xem chi tiết <ArrowRight className="w-3.5 h-3.5" />
+                  Xem biểu đồ chi tiết <ArrowRight className="w-3.5 h-3.5" />
                 </Link>
               </div>
               <div className="h-72">
@@ -219,6 +300,45 @@ export default function DashboardPage() {
               </div>
             </div>
           </div>
+
+          {/* Overdue Loans Quick Alert */}
+          {summary?.overdueList && summary.overdueList.length > 0 && (
+            <div className="card-surface p-6 border-rose-200/80 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-rose-700 flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4" /> Cảnh báo phiếu mượn quá hạn (
+                  {summary.overdueList.length})
+                </h3>
+                <Link
+                  href="/loans/return"
+                  className="text-xs font-semibold text-rose-600 hover:underline"
+                >
+                  Xử lý trả sách →
+                </Link>
+              </div>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {summary.overdueList.slice(0, 6).map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/loans/${encodeURIComponent(item.id)}`}
+                    className="p-3.5 rounded-xl bg-rose-50/50 border border-rose-200/70 hover:bg-rose-50 transition flex items-center justify-between gap-2"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-sm font-bold text-slate-900 truncate">
+                        {item.readerName}
+                      </p>
+                      <p className="text-xs text-slate-600">
+                        {item.id} • Hạn {item.due}
+                      </p>
+                    </div>
+                    <span className="text-xs font-bold text-rose-700 shrink-0">
+                      Trễ {item.overdueDays} ngày
+                    </span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
     </AppShell>

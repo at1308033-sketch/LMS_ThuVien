@@ -14,7 +14,8 @@ import {
 } from 'chart.js';
 import { Bar, Doughnut } from 'react-chartjs-2';
 import { AppShell } from '@/components/AppShell';
-import { api } from '@/services/api';
+import { ErrorState } from '@/components/ErrorState';
+import { api, getErrorMessage } from '@/services/api';
 import type { MonthlyLoansReport, ReportSummary } from '@/types/lms';
 
 ChartJS.register(
@@ -33,82 +34,125 @@ export default function StatisticsChartsPage() {
     values: [],
   });
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadData = () => {
+    setLoading(true);
+    setError(null);
     Promise.all([api.getReportSummary(), api.getMonthlyLoans()])
       .then(([s, m]) => {
         setSummary(s);
         setMonthly(m);
       })
+      .catch((err) => setError(getErrorMessage(err)))
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadData();
   }, []);
 
   return (
     <AppShell
       title="Biểu đồ thống kê"
-      subtitle="Phân tích trực quan lưu thông mượn trả và cơ cấu tài liệu"
+      subtitle="Phân tích trực quan lưu thông mượn trả, tỷ lệ kho sách và cơ cấu thể loại từ NeonDB"
       actions={
         <Link href="/reports" className="btn-secondary">
           <ArrowLeft className="w-4 h-4" /> Báo cáo tổng hợp
         </Link>
       }
     >
-      {loading || !summary ? (
+      {error ? (
+        <ErrorState message={error} onRetry={loadData} />
+      ) : loading || !summary ? (
         <div className="card-surface p-8 text-center text-slate-400">
           Đang tải dữ liệu biểu đồ...
         </div>
       ) : (
-        <div className="grid lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 card-surface p-6">
-            <h3 className="text-base font-bold text-slate-900 mb-4">
-              Số phiếu mượn theo tháng (6 tháng gần nhất)
-            </h3>
-            <div className="h-80">
-              <Bar
-                data={{
-                  labels: monthly.months,
-                  datasets: [
-                    {
-                      label: 'Phiếu mượn',
-                      data: monthly.values,
-                      backgroundColor: '#2563EB',
-                      borderRadius: 8,
-                    },
-                  ],
-                }}
-                options={{
-                  responsive: true,
-                  maintainAspectRatio: false,
-                  scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
-                }}
-              />
+        <div className="space-y-6">
+          <div className="grid lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-7 card-surface p-6">
+              <h3 className="text-base font-bold text-slate-900 mb-4">
+                Số phiếu mượn theo tháng (6 tháng gần nhất)
+              </h3>
+              <div className="h-80">
+                <Bar
+                  data={{
+                    labels: monthly.months,
+                    datasets: [
+                      {
+                        label: 'Phiếu mượn',
+                        data: monthly.values,
+                        backgroundColor: '#2563EB',
+                        borderRadius: 8,
+                        maxBarThickness: 44,
+                      },
+                    ],
+                  }}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } },
+                  }}
+                />
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 card-surface p-6">
+              <h3 className="text-base font-bold text-slate-900 mb-4">
+                Tỷ lệ trạng thái kho sách
+              </h3>
+              <div className="h-80 flex items-center justify-center">
+                <Doughnut
+                  data={{
+                    labels: ['Sẵn sàng', 'Đang mượn', 'Bảo trì'],
+                    datasets: [
+                      {
+                        data: [
+                          summary.bookStatus.available,
+                          summary.bookStatus.borrowed,
+                          summary.bookStatus.maintenance,
+                        ],
+                        backgroundColor: ['#10B981', '#2563EB', '#F59E0B'],
+                        borderWidth: 0,
+                      },
+                    ],
+                  }}
+                  options={{
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom' } },
+                  }}
+                />
+              </div>
             </div>
           </div>
 
-          <div className="lg:col-span-5 card-surface p-6">
+          <div className="card-surface p-6">
             <h3 className="text-base font-bold text-slate-900 mb-4">
-              Tỷ lệ trạng thái kho sách
+              Cơ cấu đầu sách theo thể loại
             </h3>
-            <div className="h-80 flex items-center justify-center">
-              <Doughnut
+            <div className="h-72">
+              <Bar
                 data={{
-                  labels: ['Sẵn sàng', 'Đang mượn', 'Bảo trì'],
+                  labels: summary.categories.map((c) => c.name),
                   datasets: [
                     {
-                      data: [
-                        summary.bookStatus.available,
-                        summary.bookStatus.borrowed,
-                        summary.bookStatus.maintenance,
-                      ],
-                      backgroundColor: ['#10B981', '#2563EB', '#F59E0B'],
-                      borderWidth: 0,
+                      label: 'Số đầu sách',
+                      data: summary.categories.map((c) => c.count),
+                      backgroundColor: '#4F46E5',
+                      borderRadius: 8,
+                      maxBarThickness: 36,
                     },
                   ],
                 }}
                 options={{
+                  indexAxis: 'y',
                   responsive: true,
                   maintainAspectRatio: false,
-                  plugins: { legend: { position: 'bottom' } },
+                  plugins: { legend: { display: false } },
+                  scales: { x: { beginAtZero: true, ticks: { stepSize: 1 } } },
                 }}
               />
             </div>

@@ -2,9 +2,20 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, Search, Eye, Edit3, Trash2, X } from 'lucide-react';
+import {
+  Plus,
+  Search,
+  Eye,
+  Edit3,
+  Trash2,
+  Lock,
+  Unlock,
+  X,
+} from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ConfirmModal } from '@/components/ConfirmModal';
+import { ErrorState } from '@/components/ErrorState';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
 import type { Reader } from '@/types/lms';
@@ -16,10 +27,15 @@ export default function ReadersPage() {
   const { showToast } = useToast();
   const [readers, setReaders] = useState<Reader[]>([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const [q, setQ] = useState('');
+  const [typeFilter, setTypeFilter] = useState('Tất cả');
+  const [statusFilter, setStatusFilter] = useState('Tất cả');
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<Reader | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState({
     name: '',
@@ -32,10 +48,11 @@ export default function ReadersPage() {
 
   const loadData = async () => {
     setLoading(true);
+    setError(null);
     try {
       setReaders(await api.getReaders());
     } catch (err) {
-      showToast(getErrorMessage(err, 'Không thể tải danh sách độc giả'), 'error');
+      setError(getErrorMessage(err, 'Không thể tải danh sách độc giả'));
     } finally {
       setLoading(false);
     }
@@ -47,15 +64,19 @@ export default function ReadersPage() {
 
   const filtered = useMemo(() => {
     const query = q.trim().toLowerCase();
-    if (!query) return readers;
-    return readers.filter(
-      (r) =>
+    return readers.filter((r) => {
+      const matchType = typeFilter === 'Tất cả' || r.type === typeFilter;
+      const matchStatus =
+        statusFilter === 'Tất cả' || r.status === statusFilter;
+      const matchQ =
+        !query ||
         r.name.toLowerCase().includes(query) ||
         r.id.toLowerCase().includes(query) ||
         r.card.toLowerCase().includes(query) ||
-        r.email.toLowerCase().includes(query),
-    );
-  }, [readers, q]);
+        r.email.toLowerCase().includes(query);
+      return matchType && matchStatus && matchQ;
+    });
+  }, [readers, q, typeFilter, statusFilter]);
 
   const openCreate = () => {
     setEditingId(null);
@@ -83,6 +104,20 @@ export default function ReadersPage() {
     setModalOpen(true);
   };
 
+  const handleToggleLock = async (reader: Reader) => {
+    const nextStatus = reader.status === 'Đã khóa' ? 'Hoạt động' : 'Đã khóa';
+    try {
+      await api.updateReader(reader.id, { status: nextStatus });
+      showToast(
+        `Đã ${nextStatus === 'Đã khóa' ? 'khóa' : 'mở khóa'} thẻ độc giả ${reader.name}`,
+        'success',
+      );
+      await loadData();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    }
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -107,130 +142,182 @@ export default function ReadersPage() {
     }
   };
 
-  const handleDelete = async (id: string, name: string) => {
-    if (!confirm(`Xác nhận xóa độc giả ${name} (${id})?`)) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.deleteReader(id);
-      showToast('Đã xóa độc giả', 'success');
+      await api.deleteReader(deleteTarget.id);
+      showToast(`Đã xóa độc giả ${deleteTarget.name}`, 'success');
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       showToast(getErrorMessage(err, 'Không thể xóa độc giả'), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
   return (
     <AppShell
       title="Quản lý độc giả"
-      subtitle={`Tổng cộng ${readers.length} thẻ bạn đọc trong hệ thống`}
+      subtitle={`Hiển thị ${filtered.length} / ${readers.length} thẻ bạn đọc trong hệ thống`}
       actions={
         <button type="button" onClick={openCreate} className="btn-primary">
           <Plus className="w-4 h-4" /> Thêm độc giả
         </button>
       }
     >
-      <div className="space-y-5">
-        <div className="card-surface p-4">
-          <div className="relative max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Tìm theo tên, mã độc giả, số thẻ, email..."
-              className="input-field pl-11"
-            />
+      {error ? (
+        <ErrorState message={error} onRetry={loadData} />
+      ) : (
+        <div className="space-y-5">
+          <div className="card-surface p-4 flex flex-col md:flex-row gap-3">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Tìm theo tên, mã độc giả, số thẻ, email..."
+                className="input-field pl-11"
+              />
+            </div>
+            <select
+              value={typeFilter}
+              onChange={(e) => setTypeFilter(e.target.value)}
+              className="input-field md:w-44"
+            >
+              <option value="Tất cả">Tất cả nhóm</option>
+              {READER_TYPES.map((t) => (
+                <option key={t} value={t}>
+                  {t}
+                </option>
+              ))}
+            </select>
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="input-field md:w-44"
+            >
+              <option value="Tất cả">Tất cả trạng thái</option>
+              {READER_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </select>
           </div>
-        </div>
 
-        <div className="card-surface overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
-                <tr>
-                  <th className="px-5 py-3.5">Mã & Thẻ</th>
-                  <th className="px-5 py-3.5">Họ tên</th>
-                  <th className="px-5 py-3.5">Liên hệ</th>
-                  <th className="px-5 py-3.5">Loại độc giả</th>
-                  <th className="px-5 py-3.5">Trạng thái</th>
-                  <th className="px-5 py-3.5 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {loading ? (
+          <div className="card-surface overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
                   <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
-                      Đang tải...
-                    </td>
+                    <th className="px-5 py-3.5">Mã & Thẻ</th>
+                    <th className="px-5 py-3.5">Họ tên</th>
+                    <th className="px-5 py-3.5">Liên hệ</th>
+                    <th className="px-5 py-3.5">Nhóm & Hạn mức</th>
+                    <th className="px-5 py-3.5">Trạng thái</th>
+                    <th className="px-5 py-3.5 text-right">Thao tác</th>
                   </tr>
-                ) : filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
-                      Không có độc giả nào.
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((r) => (
-                    <tr key={r.id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5">
-                        <p className="font-mono text-xs font-bold text-slate-800">
-                          {r.id}
-                        </p>
-                        <p className="text-xs text-slate-500">{r.card}</p>
-                      </td>
-                      <td className="px-5 py-3.5 font-semibold text-slate-900">
-                        <Link
-                          href={`/readers/${encodeURIComponent(r.id)}`}
-                          className="hover:text-blue-600"
-                        >
-                          {r.name}
-                        </Link>
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <p className="text-slate-700">{r.phone}</p>
-                        <p className="text-xs text-slate-500">{r.email}</p>
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-700">{r.type}</td>
-                      <td className="px-5 py-3.5">
-                        <StatusBadge status={r.status} />
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Link
-                            href={`/readers/${encodeURIComponent(r.id)}`}
-                            className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50"
-                            title="Chi tiết"
-                          >
-                            <Eye className="w-4 h-4" />
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => openEdit(r)}
-                            className="p-2 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50"
-                            title="Sửa"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => handleDelete(r.id, r.name)}
-                            className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50"
-                            title="Xóa"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {loading ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                        Đang tải...
                       </td>
                     </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+                  ) : filtered.length === 0 ? (
+                    <tr>
+                      <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
+                        Không có độc giả phù hợp.
+                      </td>
+                    </tr>
+                  ) : (
+                    filtered.map((r) => (
+                      <tr key={r.id} className="hover:bg-slate-50/70">
+                        <td className="px-5 py-3.5">
+                          <p className="font-mono text-xs font-bold text-slate-800">
+                            {r.id}
+                          </p>
+                          <p className="text-xs text-slate-500">{r.card}</p>
+                        </td>
+                        <td className="px-5 py-3.5 font-semibold text-slate-900">
+                          <Link
+                            href={`/readers/${encodeURIComponent(r.id)}`}
+                            className="hover:text-blue-600"
+                          >
+                            {r.name}
+                          </Link>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <p className="text-slate-700">{r.phone}</p>
+                          <p className="text-xs text-slate-500">{r.email}</p>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <p className="text-slate-800 font-medium">{r.type}</p>
+                          <p className="text-[11px] text-slate-500">
+                            Tối đa {r.maxConcurrentBooks ?? 5} cuốn •{' '}
+                            {r.defaultLoanDays ?? 14} ngày
+                          </p>
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <StatusBadge status={r.status} />
+                        </td>
+                        <td className="px-5 py-3.5">
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Link
+                              href={`/readers/${encodeURIComponent(r.id)}`}
+                              className="p-2 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50"
+                              title="Chi tiết hồ sơ"
+                            >
+                              <Eye className="w-4 h-4" />
+                            </Link>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleLock(r)}
+                              className="p-2 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50"
+                              title={
+                                r.status === 'Đã khóa' ? 'Mở khóa thẻ' : 'Khóa thẻ'
+                              }
+                            >
+                              {r.status === 'Đã khóa' ? (
+                                <Unlock className="w-4 h-4" />
+                              ) : (
+                                <Lock className="w-4 h-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => openEdit(r)}
+                              className="p-2 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50"
+                              title="Chỉnh sửa"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(r)}
+                              className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50"
+                              title="Xóa"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 backdrop-blur-[2px] p-4">
           <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg">
             <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
               <h3 className="text-base font-bold text-slate-900">
@@ -349,6 +436,17 @@ export default function ReadersPage() {
           </div>
         </div>
       )}
+
+      <ConfirmModal
+        open={!!deleteTarget}
+        title={`Xóa độc giả ${deleteTarget?.name ?? ''}?`}
+        description={`Xác nhận xóa thẻ độc giả ${deleteTarget?.id ?? ''} (${deleteTarget?.card ?? ''}). Nếu độc giả đã có lịch sử mượn/phạt, hệ thống sẽ giữ nguyên dữ liệu để đối soát.`}
+        confirmLabel="Xóa độc giả"
+        variant="danger"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </AppShell>
   );
 }

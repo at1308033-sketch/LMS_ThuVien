@@ -56,6 +56,12 @@ export default function ReturnBookPage() {
           : 'Đã xác nhận trả sách thành công!',
         'success',
       );
+      if (res.waitingReservationsCount && res.waitingReservationsCount > 0) {
+        showToast(
+          `Có ${res.waitingReservationsCount} phiếu đặt trước đang chờ cuốn sách này! Kiểm tra mục Đặt trước.`,
+          'info',
+        );
+      }
       setSelectedLoanId('');
       setDamagedBooks(0);
       await loadActiveLoans();

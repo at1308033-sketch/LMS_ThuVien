@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
 import type { Book } from '@/types/lms';
@@ -27,6 +28,8 @@ export default function CatalogDetailPage() {
   const code = decodeURIComponent(params.code);
   const [book, setBook] = useState<Book | null>(null);
   const [loading, setLoading] = useState(true);
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
 
   const loadBook = () => {
     setLoading(true);
@@ -53,14 +56,17 @@ export default function CatalogDetailPage() {
     }
   };
 
-  const handleDelete = async () => {
-    if (!confirm(`Xác nhận xóa sách ${code}?`)) return;
+  const confirmDelete = async () => {
+    setDeleting(true);
     try {
       await api.deleteBook(code);
       showToast('Đã xóa sách thành công', 'success');
       router.push('/catalog');
     } catch (err) {
       showToast(getErrorMessage(err, 'Không thể xóa sách'), 'error');
+      setConfirmOpen(false);
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -178,7 +184,7 @@ export default function CatalogDetailPage() {
                 )}
                 <button
                   type="button"
-                  onClick={handleDelete}
+                  onClick={() => setConfirmOpen(true)}
                   className="btn-danger ml-auto"
                 >
                   <Trash2 className="w-4 h-4" /> Xóa sách
@@ -260,6 +266,16 @@ export default function CatalogDetailPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={confirmOpen}
+        title={`Xóa sách ${code}?`}
+        description={`Xác nhận xóa cuốn "${book?.title ?? code}" khỏi kho thư viện.`}
+        confirmLabel="Xóa sách"
+        variant="danger"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setConfirmOpen(false)}
+      />
     </AppShell>
   );
 }

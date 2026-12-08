@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { Plus, Edit3, Trash2, ShieldAlert, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { ConfirmModal } from '@/components/ConfirmModal';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
@@ -16,6 +17,8 @@ export default function UsersPage() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editingId, setEditingId] = useState<number | null>(null);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<StaffUser | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const [form, setForm] = useState({
     name: '',
@@ -81,14 +84,18 @@ export default function UsersPage() {
     }
   };
 
-  const handleDelete = async (u: StaffUser) => {
-    if (!confirm(`Xác nhận xóa tài khoản ${u.name} (${u.email})?`)) return;
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.deleteUser(u.id);
-      showToast('Đã xóa tài khoản', 'success');
+      await api.deleteUser(deleteTarget.id);
+      showToast(`Đã xóa tài khoản ${deleteTarget.name}`, 'success');
+      setDeleteTarget(null);
       await loadData();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -178,7 +185,7 @@ export default function UsersPage() {
                           {u.id !== user?.id && (
                             <button
                               type="button"
-                              onClick={() => handleDelete(u)}
+                              onClick={() => setDeleteTarget(u)}
                               className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50"
                               title="Xóa tài khoản"
                             >
@@ -281,6 +288,16 @@ export default function UsersPage() {
           </div>
         </div>
       )}
+      <ConfirmModal
+        open={!!deleteTarget}
+        title={`Xóa tài khoản ${deleteTarget?.name ?? ''}?`}
+        description={`Tài khoản ${deleteTarget?.email ?? ''} sẽ bị thu hồi quyền truy cập ngay lập tức.`}
+        confirmLabel="Xóa tài khoản"
+        variant="danger"
+        loading={deleting}
+        onConfirm={confirmDelete}
+        onCancel={() => setDeleteTarget(null)}
+      />
     </AppShell>
   );
 }

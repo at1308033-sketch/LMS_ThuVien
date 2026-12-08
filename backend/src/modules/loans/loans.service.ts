@@ -299,8 +299,26 @@ export class LoansService {
       currentLoanState.assertCanReturn();
     } else if (isRenewing) {
       currentLoanState.assertCanRenew(existing.renewCount);
+      if (existing.reader.status === ReaderStatus.LOCKED) {
+        throw new BadRequestException(
+          `Thẻ độc giả ${existing.reader.name} hiện đang bị khóa, không thể gia hạn phiếu mượn.`,
+        );
+      }
       if (new Date(dto.due!) <= new Date(existing.dueDate)) {
         throw new BadRequestException('Hạn trả mới phải lớn hơn hạn trả hiện tại.');
+      }
+      const bookCodes = existing.items.map((item) => item.bookCode);
+      const blockingReservation = await this.prisma.reservation.findFirst({
+        where: {
+          bookCode: { in: bookCodes },
+          status: ReservationStatus.PENDING,
+          email: { not: existing.reader.email },
+        },
+      });
+      if (blockingReservation) {
+        throw new BadRequestException(
+          `Không thể gia hạn vì sách ${blockingReservation.bookCode} đang có bạn đọc khác đặt trước (${blockingReservation.readerName}).`,
+        );
       }
     }
 
