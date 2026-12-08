@@ -45,13 +45,13 @@ export default function SearchDocumentPage() {
           className="card-surface p-5 grid md:grid-cols-12 gap-3"
         >
           <div className="md:col-span-6 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Nhập tên sách, tác giả, mã sách..."
-              className="input-field pl-10"
+              className="input-field pl-11"
             />
           </div>
           <select

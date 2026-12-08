@@ -14,8 +14,16 @@ import type {
   Supplier,
 } from '@/types/lms';
 
-const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000/api';
+function resolveApiBaseUrl(): string {
+  const raw = (
+    process.env.NEXT_PUBLIC_API_BASE_URL || 'http://localhost:4000/api'
+  )
+    .trim()
+    .replace(/\/+$/, '');
+  return raw.endsWith('/api') ? raw : `${raw}/api`;
+}
+
+const API_BASE_URL = resolveApiBaseUrl();
 
 const client = axios.create({
   baseURL: API_BASE_URL,

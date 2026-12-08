@@ -37,13 +37,13 @@ export default function AuditLogPage() {
       <div className="space-y-5">
         <div className="card-surface p-4">
           <div className="relative max-w-md">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Lọc theo hành động, chi tiết hoặc người thực hiện..."
-              className="input-field pl-10"
+              className="input-field pl-11"
             />
           </div>
         </div>

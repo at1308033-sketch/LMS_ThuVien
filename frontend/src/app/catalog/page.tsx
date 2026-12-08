@@ -175,13 +175,13 @@ export default function CatalogPage() {
         {/* Filters */}
         <div className="card-surface p-4 flex flex-col md:flex-row gap-3">
           <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-3" />
+            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm theo mã sách, tiêu đề, tác giả..."
-              className="input-field pl-10"
+              className="input-field pl-11"
             />
           </div>
           <select

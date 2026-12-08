@@ -15,7 +15,7 @@ export function parseAllowedOrigins(): string[] | boolean {
 }
 
 export function configureNestApp(app: INestApplication): void {
-  app.setGlobalPrefix('api');
+  app.setGlobalPrefix('api', { exclude: ['/'] });
 
   app.enableCors({
     origin: parseAllowedOrigins(),

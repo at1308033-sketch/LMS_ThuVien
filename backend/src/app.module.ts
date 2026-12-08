@@ -14,6 +14,19 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { ReportsModule } from './modules/reports/reports.module';
 
+@Controller()
+class RootController {
+  @Get()
+  root() {
+    return {
+      ok: true,
+      app: 'LMS ThuVien API (NestJS + Prisma + NeonDB)',
+      health: '/api/health',
+      docs: '/api/docs',
+    };
+  }
+}
+
 @Controller('health')
 class HealthController {
   @Get()
@@ -43,6 +56,6 @@ class HealthController {
     AuditLogsModule,
     ReportsModule,
   ],
-  controllers: [HealthController],
+  controllers: [RootController, HealthController],
 })
 export class AppModule {}
