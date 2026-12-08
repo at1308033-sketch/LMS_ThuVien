@@ -1,0 +1,245 @@
+// NeonDB (PostgreSQL) Prisma Schema for LMS ThuVien
+// Normalized relational schema supporting Object-Oriented System Design
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"]
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum UserRole {
+  ADMIN
+  LIBRARIAN
+}
+
+enum BookStatus {
+  AVAILABLE
+  BORROWED
+  MAINTENANCE
+}
+
+enum ReaderType {
+  STUDENT
+  LECTURER
+  PUBLIC
+}
+
+enum ReaderStatus {
+  ACTIVE
+  LOCKED
+}
+
+enum LoanStatus {
+  BORROWED
+  OVERDUE
+  RETURNED
+}
+
+enum FineStatus {
+  UNPAID
+  PAID
+}
+
+enum ReservationStatus {
+  PENDING
+  NOTIFIED
+  FULFILLED
+  CANCELLED
+}
+
+enum SupplierStatus {
+  ACTIVE
+  PAUSED
+}
+
+enum NotificationType {
+  INFO
+  SUCCESS
+  WARNING
+  ERROR
+}
+
+model User {
+  id           Int        @id @default(autoincrement())
+  name         String
+  email        String     @unique
+  passwordHash String     @map("password_hash")
+  role         UserRole   @default(LIBRARIAN)
+  createdAt    DateTime   @default(now()) @map("created_at")
+  updatedAt    DateTime   @updatedAt @map("updated_at")
+
+  createdLoans Loan[]     @relation("LoanCreatedBy")
+  auditLogs    AuditLog[]
+
+  @@map("users")
+}
+
+model Supplier {
+  id        String         @id
+  name      String
+  contact   String
+  phone     String
+  email     String
+  bookCount Int            @default(0) @map("book_count")
+  status    SupplierStatus @default(ACTIVE)
+  createdAt DateTime       @default(now()) @map("created_at")
+  updatedAt DateTime       @updatedAt @map("updated_at")
+
+  books     Book[]
+
+  @@map("suppliers")
+}
+
+model Book {
+  code        String       @id
+  cover       String?
+  title       String
+  author      String
+  category    String
+  isbn        String?
+  publishYear Int?         @map("publish_year")
+  description String?
+  status      BookStatus   @default(AVAILABLE)
+  supplierId  String?      @map("supplier_id")
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
+
+  supplier     Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
+  loanItems    LoanItem[]
+  reservations Reservation[]
+
+  @@index([category])
+  @@index([status])
+  @@map("books")
+}
+
+model Reader {
+  id        String       @id
+  name      String
+  card      String       @unique
+  phone     String
+  email     String       @unique
+  type      ReaderType   @default(STUDENT)
+  status    ReaderStatus @default(ACTIVE)
+  createdAt DateTime     @default(now()) @map("created_at")
+  updatedAt DateTime     @updatedAt @map("updated_at")
+
+  loans        Loan[]
+  fines        Fine[]
+  reservations Reservation[]
+
+  @@index([status])
+  @@map("readers")
+}
+
+model Loan {
+  id          String     @id
+  readerId    String     @map("reader_id")
+  createdById Int?       @map("created_by_id")
+  loanDate    DateTime   @map("loan_date") @db.Date
+  dueDate     DateTime   @map("due_date") @db.Date
+  returnDate  DateTime?  @map("return_date") @db.Date
+  renewCount  Int        @default(0) @map("renew_count")
+  status      LoanStatus @default(BORROWED)
+  notes       String?
+  createdAt   DateTime   @default(now()) @map("created_at")
+  updatedAt   DateTime   @updatedAt @map("updated_at")
+
+  reader    Reader     @relation(fields: [readerId], references: [id], onDelete: Restrict)
+  createdBy User?      @relation("LoanCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
+  items     LoanItem[]
+  fines     Fine[]
+
+  @@index([readerId])
+  @@index([status])
+  @@index([loanDate])
+  @@map("loans")
+}
+
+model LoanItem {
+  id         Int       @id @default(autoincrement())
+  loanId     String    @map("loan_id")
+  bookCode   String    @map("book_code")
+  returnedAt DateTime? @map("returned_at")
+
+  loan Loan @relation(fields: [loanId], references: [id], onDelete: Cascade)
+  book Book @relation(fields: [bookCode], references: [code], onDelete: Restrict)
+
+  @@unique([loanId, bookCode])
+  @@index([bookCode])
+  @@map("loan_items")
+}
+
+model Fine {
+  id         String     @id
+  loanId     String?    @map("loan_id")
+  readerId   String     @map("reader_id")
+  amount     Int        @default(0)
+  reason     String
+  status     FineStatus @default(UNPAID)
+  issuedDate DateTime   @default(now()) @map("issued_date") @db.Date
+  paidAt     DateTime?  @map("paid_at")
+  createdAt  DateTime   @default(now()) @map("created_at")
+  updatedAt  DateTime   @updatedAt @map("updated_at")
+
+  loan   Loan?  @relation(fields: [loanId], references: [id], onDelete: SetNull)
+  reader Reader @relation(fields: [readerId], references: [id], onDelete: Restrict)
+
+  @@index([readerId])
+  @@index([status])
+  @@map("fines")
+}
+
+model Reservation {
+  id           String            @id
+  bookCode     String            @map("book_code")
+  readerId     String?           @map("reader_id")
+  readerName   String            @map("reader_name")
+  email        String
+  phone        String?
+  notifyMethod String            @default("email") @map("notify_method")
+  notes        String?
+  status       ReservationStatus @default(PENDING)
+  reservedAt   DateTime          @default(now()) @map("reserved_at")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+
+  book   Book    @relation(fields: [bookCode], references: [code], onDelete: Cascade)
+  reader Reader? @relation(fields: [readerId], references: [id], onDelete: SetNull)
+
+  @@index([bookCode])
+  @@index([status])
+  @@map("reservations")
+}
+
+model Notification {
+  id        String           @id
+  title     String
+  message   String
+  type      NotificationType @default(INFO)
+  isRead    Boolean          @default(false) @map("is_read")
+  createdAt DateTime         @default(now()) @map("created_at")
+
+  @@index([isRead])
+  @@map("notifications")
+}
+
+model AuditLog {
+  id         String   @id
+  action     String
+  details    String   @default("")
+  actorName  String   @default("System") @map("actor_name")
+  actorEmail String?  @map("actor_email")
+  userId     Int?     @map("user_id")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("audit_logs")
+}

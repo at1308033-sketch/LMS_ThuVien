@@ -1,0 +1,374 @@
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
+import { EventEmitter2 } from '@nestjs/event-emitter';
+import {
+  BookStatus,
+  FineStatus,
+  LoanStatus,
+  NotificationType,
+  ReaderStatus,
+} from '@prisma/client';
+import { PrismaService } from '../../prisma/prisma.service';
+import { DomainIdFactory } from '../../core/factories/domain-id.factory';
+import { BookStateFactory } from '../../core/states/book.state';
+import { LoanStateFactory } from '../../core/states/loan.state';
+import { FineStrategyFactory } from '../../core/strategies/fine-calculation.strategy';
+import {
+  LoanStatusMapper,
+  ReaderTypeMapper,
+} from '../../core/mappers/enum-label.mapper';
+import {
+  AuditEventPayload,
+  DomainEvents,
+  NotificationEventPayload,
+} from '../../core/events/domain-events';
+import { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
+import { CreateLoanDto, UpdateLoanDto } from './dto/loan.dto';
+
+@Injectable()
+export class LoansService {
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly idFactory: DomainIdFactory,
+    private readonly bookStateFactory: BookStateFactory,
+    private readonly loanStateFactory: LoanStateFactory,
+    private readonly fineStrategyFactory: FineStrategyFactory,
+    private readonly eventEmitter: EventEmitter2,
+  ) {}
+
+  private serialize(loan: any) {
+    const now = new Date();
+    const isOverdue =
+      loan.status !== LoanStatus.RETURNED && new Date(loan.dueDate) < now;
+    const effectiveStatus = isOverdue ? LoanStatus.OVERDUE : loan.status;
+    const overdueDays = isOverdue
+      ? Math.max(
+          0,
+          Math.floor(
+            (now.getTime() - new Date(loan.dueDate).getTime()) / 86400000,
+          ),
+        )
+      : 0;
+
+    return {
+      id: loan.id,
+      readerId: loan.readerId,
+      readerName: loan.reader?.name ?? '',
+      readerType: loan.reader
+        ? ReaderTypeMapper.toLabel(loan.reader.type)
+        : undefined,
+      readerTypeEnum: loan.reader?.type,
+      date: loan.loanDate.toISOString().slice(0, 10),
+      due: loan.dueDate.toISOString().slice(0, 10),
+      returnDate: loan.returnDate
+        ? loan.returnDate.toISOString().slice(0, 10)
+        : null,
+      renewCount: loan.renewCount,
+      status: LoanStatusMapper.toLabel(effectiveStatus),
+      statusEnum: effectiveStatus,
+      overdueDays,
+      notes: loan.notes,
+      books: (loan.items || []).map((item: any) => item.bookCode),
+      bookDetails: (loan.items || []).map((item: any) => ({
+        code: item.bookCode,
+        title: item.book?.title ?? item.bookCode,
+        author: item.book?.author ?? '',
+        cover: item.book?.cover ?? null,
+      })),
+      createdAt: loan.createdAt,
+    };
+  }
+
+  async findAll() {
+    const loans = await this.prisma.loan.findMany({
+      orderBy: [{ loanDate: 'desc' }, { createdAt: 'desc' }],
+      include: {
+        reader: true,
+        items: { include: { book: true } },
+      },
+    });
+    return loans.map((l) => this.serialize(l));
+  }
+
+  async findOne(id: string) {
+    const loan = await this.prisma.loan.findUnique({
+      where: { id },
+      include: {
+        reader: true,
+        items: { include: { book: true } },
+        fines: true,
+      },
+    });
+    if (!loan) {
+      throw new NotFoundException(`Không tìm thấy phiếu mượn ${id}`);
+    }
+    return {
+      ...this.serialize(loan),
+      fines: loan.fines,
+    };
+  }
+
+  async previewReturnFine(id: string, damagedBooks = 0) {
+    const loan = await this.prisma.loan.findUnique({
+      where: { id },
+      include: { reader: true, items: true },
+    });
+    if (!loan) {
+      throw new NotFoundException(`Không tìm thấy phiếu mượn ${id}`);
+    }
+    const now = new Date();
+    const overdueDays = Math.max(
+      0,
+      Math.floor((now.getTime() - new Date(loan.dueDate).getTime()) / 86400000),
+    );
+    const strategy = this.fineStrategyFactory.getStrategy(loan.reader.type);
+    return {
+      loanId: loan.id,
+      readerName: loan.reader.name,
+      overdueDays,
+      bookCount: loan.items.length,
+      ...strategy.calculate({
+        overdueDays,
+        bookCount: loan.items.length,
+        damagedBooks,
+      }),
+    };
+  }
+
+  async create(dto: CreateLoanDto, actor?: AuthenticatedUser) {
+    const reader = await this.prisma.reader.findUnique({
+      where: { id: dto.readerId },
+    });
+    if (!reader) {
+      throw new NotFoundException(`Không tìm thấy độc giả ${dto.readerId}`);
+    }
+    if (reader.status === ReaderStatus.LOCKED) {
+      throw new BadRequestException(
+        `Thẻ độc giả ${reader.name} hiện đang bị khóa, không thể mượn sách.`,
+      );
+    }
+
+    const uniqueBookCodes = [...new Set(dto.books)];
+    const books = await this.prisma.book.findMany({
+      where: { code: { in: uniqueBookCodes } },
+    });
+
+    if (books.length !== uniqueBookCodes.length) {
+      throw new BadRequestException('Một hoặc nhiều mã sách không tồn tại.');
+    }
+
+    // State Pattern check: validate every book is allowed to transition to BORROWED
+    for (const book of books) {
+      const bookState = this.bookStateFactory.getState(book.status);
+      bookState.assertCanBorrow(book.code);
+    }
+
+    const loanId = dto.id || this.idFactory.createId('LN');
+
+    const createdLoan = await this.prisma.$transaction(async (tx) => {
+      const loan = await tx.loan.create({
+        data: {
+          id: loanId,
+          readerId: reader.id,
+          createdById: actor?.id ?? null,
+          loanDate: new Date(dto.date),
+          dueDate: new Date(dto.due),
+          status: LoanStatus.BORROWED,
+          notes: dto.notes || null,
+          items: {
+            create: uniqueBookCodes.map((bookCode) => ({ bookCode })),
+          },
+        },
+        include: {
+          reader: true,
+          items: { include: { book: true } },
+        },
+      });
+
+      await tx.book.updateMany({
+        where: { code: { in: uniqueBookCodes } },
+        data: { status: BookStatus.BORROWED },
+      });
+
+      return loan;
+    });
+
+    // Observer Pattern: Emit domain events for audit & notification
+    this.eventEmitter.emit(
+      DomainEvents.AUDIT_RECORDED,
+      new AuditEventPayload(
+        'Tạo phiếu mượn',
+        `Phiếu ${createdLoan.id} - Độc giả: ${reader.name} (${uniqueBookCodes.join(', ')})`,
+        actor?.name ?? 'System',
+        actor?.email,
+        actor?.id,
+      ),
+    );
+    this.eventEmitter.emit(
+      DomainEvents.NOTIFICATION_CREATED,
+      new NotificationEventPayload(
+        'Phiếu mượn mới',
+        `${reader.name} vừa mượn ${uniqueBookCodes.length} cuốn sách (Mã phiếu: ${createdLoan.id}).`,
+        NotificationType.INFO,
+      ),
+    );
+
+    return this.serialize(createdLoan);
+  }
+
+  async update(id: string, dto: UpdateLoanDto, actor?: AuthenticatedUser) {
+    const existing = await this.prisma.loan.findUnique({
+      where: { id },
+      include: {
+        reader: true,
+        items: { include: { book: true } },
+      },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy phiếu mượn ${id}`);
+    }
+
+    const now = new Date();
+    const currentEffectiveStatus =
+      existing.status !== LoanStatus.RETURNED &&
+      new Date(existing.dueDate) < now
+        ? LoanStatus.OVERDUE
+        : existing.status;
+
+    const currentLoanState = this.loanStateFactory.getState(
+      currentEffectiveStatus,
+    );
+
+    const isReturning =
+      dto.status !== undefined &&
+      LoanStatusMapper.fromInput(dto.status) === LoanStatus.RETURNED;
+    const isRenewing = dto.due !== undefined && !isReturning;
+
+    if (isReturning) {
+      currentLoanState.assertCanReturn();
+    } else if (isRenewing) {
+      currentLoanState.assertCanRenew(existing.renewCount);
+    }
+
+    let generatedFine: any = null;
+
+    const updatedLoan = await this.prisma.$transaction(async (tx) => {
+      const updated = await tx.loan.update({
+        where: { id },
+        data: {
+          ...(dto.due !== undefined && {
+            dueDate: new Date(dto.due),
+            renewCount: existing.renewCount + 1,
+            status: LoanStatus.BORROWED,
+          }),
+          ...(isReturning && {
+            status: LoanStatus.RETURNED,
+            returnDate: now,
+          }),
+          ...(dto.notes !== undefined && { notes: dto.notes }),
+        },
+        include: {
+          reader: true,
+          items: { include: { book: true } },
+        },
+      });
+
+      if (isReturning) {
+        const bookCodes = existing.items.map((item) => item.bookCode);
+        await tx.loanItem.updateMany({
+          where: { loanId: id },
+          data: { returnedAt: now },
+        });
+        await tx.book.updateMany({
+          where: { code: { in: bookCodes } },
+          data: { status: BookStatus.AVAILABLE },
+        });
+
+        // Strategy Pattern: Automatically evaluate overdue/damage fine
+        if (dto.autoCreateFine !== false) {
+          const overdueDays = Math.max(
+            0,
+            Math.floor(
+              (now.getTime() - new Date(existing.dueDate).getTime()) / 86400000,
+            ),
+          );
+          const strategy = this.fineStrategyFactory.getStrategy(
+            existing.reader.type,
+          );
+          const calc = strategy.calculate({
+            overdueDays,
+            bookCount: bookCodes.length,
+            damagedBooks: dto.damagedBooks ?? 0,
+          });
+
+          if (calc.amount > 0) {
+            generatedFine = await tx.fine.create({
+              data: {
+                id: this.idFactory.createId('FN'),
+                loanId: id,
+                readerId: existing.readerId,
+                amount: calc.amount,
+                reason: calc.reason,
+                status: FineStatus.UNPAID,
+                issuedDate: now,
+              },
+            });
+          }
+        }
+      }
+
+      return updated;
+    });
+
+    if (isReturning) {
+      this.eventEmitter.emit(
+        DomainEvents.AUDIT_RECORDED,
+        new AuditEventPayload(
+          'Trả sách',
+          `Phiếu mượn: ${id} - Độc giả: ${existing.reader.name}${generatedFine ? ` (Phát sinh phạt ${generatedFine.amount.toLocaleString('vi-VN')}đ)` : ''}`,
+          actor?.name ?? 'System',
+          actor?.email,
+          actor?.id,
+        ),
+      );
+      this.eventEmitter.emit(
+        DomainEvents.NOTIFICATION_CREATED,
+        new NotificationEventPayload(
+          'Hoàn tất trả sách',
+          `Phiếu mượn ${id} của ${existing.reader.name} đã được trả.${generatedFine ? ` Phát sinh phạt ${generatedFine.amount.toLocaleString('vi-VN')}đ.` : ''}`,
+          generatedFine ? NotificationType.WARNING : NotificationType.SUCCESS,
+        ),
+      );
+    } else if (isRenewing) {
+      this.eventEmitter.emit(
+        DomainEvents.AUDIT_RECORDED,
+        new AuditEventPayload(
+          'Gia hạn phiếu mượn',
+          `Phiếu mượn: ${id}, Hạn mới: ${dto.due}`,
+          actor?.name ?? 'System',
+          actor?.email,
+          actor?.id,
+        ),
+      );
+    } else {
+      this.eventEmitter.emit(
+        DomainEvents.AUDIT_RECORDED,
+        new AuditEventPayload(
+          'Cập nhật phiếu mượn',
+          `Phiếu mượn: ${id}`,
+          actor?.name ?? 'System',
+          actor?.email,
+          actor?.id,
+        ),
+      );
+    }
+
+    return {
+      ...this.serialize(updatedLoan),
+      generatedFine,
+    };
+  }
+}

@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+.next/
+out/
+coverage/
+.vercel/
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# OS & editor
+.DS_Store
+Thumbs.db
+*.log
+
+# Legacy reference projects (keep locally, do not push to new repo)
+LMS_ThuVien/
+LMS_ThuVien_Backend/

@@ -1,0 +1,164 @@
+'use client';
+
+import React, { useEffect, useState } from 'react';
+import Link from 'next/link';
+import { useParams, useRouter } from 'next/navigation';
+import {
+  ArrowLeft,
+  BookmarkPlus,
+  BookOpen,
+  Building2,
+  Calendar,
+  Tag,
+  Trash2,
+  User,
+} from 'lucide-react';
+import { AppShell } from '@/components/AppShell';
+import { StatusBadge } from '@/components/StatusBadge';
+import { useToast } from '@/context/ToastContext';
+import { api, getErrorMessage } from '@/services/api';
+import type { Book } from '@/types/lms';
+
+export default function CatalogDetailPage() {
+  const params = useParams<{ code: string }>();
+  const router = useRouter();
+  const { showToast } = useToast();
+  const code = decodeURIComponent(params.code);
+  const [book, setBook] = useState<Book | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    api
+      .getBookByCode(code)
+      .then(setBook)
+      .catch((err) => showToast(getErrorMessage(err, 'Không tìm thấy sách'), 'error'))
+      .finally(() => setLoading(false));
+  }, [code]);
+
+  const handleDelete = async () => {
+    if (!confirm(`Xác nhận xóa sách ${code}?`)) return;
+    try {
+      await api.deleteBook(code);
+      showToast('Đã xóa sách thành công', 'success');
+      router.push('/catalog');
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Không thể xóa sách'), 'error');
+    }
+  };
+
+  return (
+    <AppShell
+      title="Chi tiết tài liệu"
+      subtitle={`Mã tài liệu: ${code}`}
+      actions={
+        <Link href="/catalog" className="btn-secondary">
+          <ArrowLeft className="w-4 h-4" /> Quay lại danh mục
+        </Link>
+      }
+    >
+      {loading ? (
+        <div className="card-surface p-8 text-center text-slate-400">
+          Đang tải chi tiết sách...
+        </div>
+      ) : !book ? (
+        <div className="card-surface p-8 text-center text-slate-500">
+          Không tìm thấy sách có mã {code}.
+        </div>
+      ) : (
+        <div className="card-surface p-6 lg:p-8 grid md:grid-cols-12 gap-8">
+          <div className="md:col-span-4">
+            <div className="aspect-[3/4] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 flex items-center justify-center">
+              {book.cover ? (
+                <img
+                  src={book.cover}
+                  alt={book.title}
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <BookOpen className="w-16 h-16 text-slate-300" />
+              )}
+            </div>
+          </div>
+
+          <div className="md:col-span-8 flex flex-col justify-between space-y-6">
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <span className="font-mono text-xs font-bold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
+                  {book.code}
+                </span>
+                <StatusBadge status={book.status} />
+              </div>
+
+              <h1 className="text-2xl font-bold text-slate-900">{book.title}</h1>
+
+              <div className="grid sm:grid-cols-2 gap-4 pt-2">
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                  <User className="w-4 h-4 text-blue-600" />
+                  <div>
+                    <p className="text-[11px] text-slate-500">Tác giả</p>
+                    <p className="text-sm font-semibold text-slate-900">{book.author}</p>
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                  <Tag className="w-4 h-4 text-blue-600" />
+                  <div>
+                    <p className="text-[11px] text-slate-500">Thể loại</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {book.category}
+                    </p>
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                  <Calendar className="w-4 h-4 text-blue-600" />
+                  <div>
+                    <p className="text-[11px] text-slate-500">Năm xuất bản</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {book.publishYear || 'Chưa cập nhật'}
+                    </p>
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 flex items-center gap-3">
+                  <Building2 className="w-4 h-4 text-blue-600" />
+                  <div>
+                    <p className="text-[11px] text-slate-500">Nhà cung cấp</p>
+                    <p className="text-sm font-semibold text-slate-900">
+                      {book.supplierName || 'Kho thư viện'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {book.description && (
+                <div className="pt-2">
+                  <p className="text-xs font-semibold text-slate-500 mb-1">Mô tả</p>
+                  <p className="text-sm text-slate-700 leading-relaxed">
+                    {book.description}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex flex-wrap gap-3 pt-4 border-t border-slate-100">
+              <Link
+                href={`/catalog/${encodeURIComponent(book.code)}/reserve`}
+                className="btn-primary"
+              >
+                <BookmarkPlus className="w-4 h-4" /> Đặt trước tài liệu
+              </Link>
+              <Link href="/loans/create" className="btn-secondary">
+                Tạo phiếu mượn
+              </Link>
+              <button
+                type="button"
+                onClick={handleDelete}
+                className="btn-danger ml-auto"
+              >
+                <Trash2 className="w-4 h-4" /> Xóa sách
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </AppShell>
+  );
+}
