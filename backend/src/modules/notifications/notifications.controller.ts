@@ -14,6 +14,10 @@ import {
   NotificationsService,
 } from './notifications.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import {
+  AuthenticatedUser,
+  CurrentUser,
+} from '../auth/decorators/current-user.decorator';
 
 @ApiTags('Notifications')
 @ApiBearerAuth()
@@ -30,6 +34,11 @@ export class NotificationsController {
   @Post()
   create(@Body() dto: CreateNotificationDto) {
     return this.notificationsService.create(dto);
+  }
+
+  @Post('send-due-reminders')
+  sendDueReminders(@CurrentUser() user?: AuthenticatedUser) {
+    return this.notificationsService.sendDueReminders(user);
   }
 
   @Patch('read-all')

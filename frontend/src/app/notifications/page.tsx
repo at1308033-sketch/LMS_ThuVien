@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useMemo, useState } from 'react';
-import { Bell, CheckCheck, Check, Plus, Trash2, X } from 'lucide-react';
+import { Bell, CheckCheck, Check, Plus, Trash2, Send, X } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
@@ -13,6 +13,7 @@ export default function NotificationsPage() {
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<'all' | 'unread'>('all');
   const [modalOpen, setModalOpen] = useState(false);
+  const [sendingReminders, setSendingReminders] = useState(false);
   const [form, setForm] = useState({ title: '', message: '', type: 'info' });
 
   const loadData = async () => {
@@ -33,23 +34,46 @@ export default function NotificationsPage() {
     [items, filter],
   );
 
+  const notifyBadgeRefresh = () => {
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('lms:notifications-updated'));
+    }
+  };
+
   const handleMarkRead = async (id: string) => {
     await api.markNotificationRead(id);
     setItems((prev) =>
       prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)),
     );
+    notifyBadgeRefresh();
   };
 
   const handleMarkAll = async () => {
     await api.markAllNotificationsRead();
     setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+    notifyBadgeRefresh();
     showToast('Đã đánh dấu tất cả là đã đọc', 'success');
+  };
+
+  const handleSendDueReminders = async () => {
+    setSendingReminders(true);
+    try {
+      const res = await api.sendDueReminders();
+      showToast(res.message, res.remindedCount > 0 ? 'success' : 'info');
+      notifyBadgeRefresh();
+      await loadData();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setSendingReminders(false);
+    }
   };
 
   const handleDelete = async (id: string) => {
     try {
       await api.deleteNotification(id);
       setItems((prev) => prev.filter((n) => n.id !== id));
+      notifyBadgeRefresh();
       showToast('Đã xóa thông báo', 'success');
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
@@ -63,6 +87,7 @@ export default function NotificationsPage() {
       showToast('Đã gửi thông báo nội bộ', 'success');
       setModalOpen(false);
       setForm({ title: '', message: '', type: 'info' });
+      notifyBadgeRefresh();
       await loadData();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
@@ -74,7 +99,17 @@ export default function NotificationsPage() {
       title="Trung tâm thông báo"
       subtitle="Thông báo hệ thống phát sinh tự động qua Observer Pattern và thông báo nội bộ"
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            disabled={sendingReminders}
+            onClick={handleSendDueReminders}
+            className="btn-secondary text-xs sm:text-sm"
+            title="Quét phiếu sắp đến hạn trong 3 ngày (RQ-09)"
+          >
+            <Send className="w-4 h-4" />
+            {sendingReminders ? 'Đang gửi...' : 'Nhắc hạn trả (3 ngày)'}
+          </button>
           <button
             type="button"
             onClick={() => setModalOpen(true)}
@@ -92,7 +127,7 @@ export default function NotificationsPage() {
         </div>
       }
     >
-      <div className="max-w-3xl mx-auto space-y-4">
+      <div className="space-y-4">
         <div className="flex gap-2">
           <button
             type="button"

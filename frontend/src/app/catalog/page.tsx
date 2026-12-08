@@ -14,6 +14,9 @@ import {
   LayoutGrid,
   List,
   RotateCcw,
+  Download,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
@@ -45,6 +48,8 @@ export default function CatalogPage() {
   const [categoryFilter, setCategoryFilter] = useState('Tất cả');
   const [statusFilter, setStatusFilter] = useState('Tất cả');
   const [viewMode, setViewMode] = useState<'table' | 'grid'>('table');
+  const [page, setPage] = useState(1);
+  const pageSize = 10;
 
   const [modalOpen, setModalOpen] = useState(false);
   const [editingCode, setEditingCode] = useState<string | null>(null);
@@ -101,6 +106,37 @@ export default function CatalogPage() {
 
   const hasFilters =
     query.trim() !== '' || categoryFilter !== 'Tất cả' || statusFilter !== 'Tất cả';
+
+  const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const paginated = useMemo(() => {
+    const start = (currentPage - 1) * pageSize;
+    return filtered.slice(start, start + pageSize);
+  }, [filtered, currentPage]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [query, categoryFilter, statusFilter]);
+
+  const exportCsv = () => {
+    const header = ['Mã sách', 'Tên sách', 'Tác giả', 'Thể loại', 'Năm XB', 'Trạng thái'];
+    const rows = filtered.map((b) => [
+      b.code,
+      `"${b.title.replace(/"/g, '""')}"`,
+      `"${b.author.replace(/"/g, '""')}"`,
+      b.category,
+      b.publishYear ?? '',
+      b.status,
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map((r) => r.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `danh-muc-sach-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const openCreateModal = () => {
     setEditingCode(null);
@@ -196,9 +232,19 @@ export default function CatalogPage() {
       title="Quản lý danh mục sách"
       subtitle={`Hiển thị ${filtered.length} / ${books.length} đầu sách trong kho thư viện`}
       actions={
-        <button type="button" onClick={openCreateModal} className="btn-primary">
-          <Plus className="w-4 h-4" /> Thêm sách mới
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={filtered.length === 0}
+            className="btn-secondary hidden sm:inline-flex"
+          >
+            <Download className="w-4 h-4" /> Xuất CSV
+          </button>
+          <button type="button" onClick={openCreateModal} className="btn-primary">
+            <Plus className="w-4 h-4" /> Thêm sách mới
+          </button>
+        </div>
       }
     >
       {error ? (
@@ -309,7 +355,7 @@ export default function CatalogPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {filtered.map((book) => (
+                    {paginated.map((book) => (
                       <tr key={book.code} className="hover:bg-slate-50/70 transition">
                         <td className="px-5 py-3.5">
                           <div className="flex items-center gap-3.5">
@@ -389,8 +435,8 @@ export default function CatalogPage() {
               </div>
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-              {filtered.map((book) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-5">
+              {paginated.map((book) => (
                 <div
                   key={book.code}
                   className="card-surface overflow-hidden flex flex-col hover:border-blue-300 hover:shadow-md transition"
@@ -456,6 +502,35 @@ export default function CatalogPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {!loading && filtered.length > pageSize && (
+            <div className="card-surface px-5 py-3.5 flex flex-wrap items-center justify-between gap-3 text-xs text-slate-600">
+              <span>
+                Trang <strong>{currentPage}</strong> / <strong>{totalPages}</strong>{' '}
+                (hiển thị {(currentPage - 1) * pageSize + 1}–
+                {Math.min(currentPage * pageSize, filtered.length)} trên tổng{' '}
+                {filtered.length} đầu sách)
+              </span>
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={currentPage <= 1}
+                  onClick={() => setPage((p) => Math.max(1, p - 1))}
+                  className="btn-secondary py-1.5 px-3 text-xs"
+                >
+                  <ChevronLeft className="w-3.5 h-3.5" /> Trước
+                </button>
+                <button
+                  type="button"
+                  disabled={currentPage >= totalPages}
+                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                  className="btn-secondary py-1.5 px-3 text-xs"
+                >
+                  Sau <ChevronRight className="w-3.5 h-3.5" />
+                </button>
+              </div>
             </div>
           )}
         </div>

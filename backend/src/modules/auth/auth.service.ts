@@ -1,5 +1,7 @@
 import {
   BadRequestException,
+  HttpException,
+  HttpStatus,
   Injectable,
   NotFoundException,
   UnauthorizedException,
@@ -16,8 +18,16 @@ import { UserRoleMapper } from '../../core/mappers/enum-label.mapper';
 import { ChangePasswordDto, LoginDto, UpdateProfileDto } from './dto/auth.dto';
 import { AuthenticatedUser } from './decorators/current-user.decorator';
 
+const MAX_FAILED_ATTEMPTS = 5;
+const LOCK_DURATION_MS = 15 * 60 * 1000;
+
 @Injectable()
 export class AuthService {
+  private readonly failedAttempts = new Map<
+    string,
+    { count: number; lockedUntil: number | null }
+  >();
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
@@ -25,19 +35,49 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto) {
+    const emailKey = dto.email.trim().toLowerCase();
+    const record = this.failedAttempts.get(emailKey);
+    const now = Date.now();
+
+    if (record?.lockedUntil && record.lockedUntil > now) {
+      const minutesLeft = Math.ceil((record.lockedUntil - now) / 60000);
+      throw new HttpException(
+        `Tài khoản tạm khóa do nhập sai mật khẩu quá ${MAX_FAILED_ATTEMPTS} lần. Vui lòng thử lại sau ${minutesLeft} phút.`,
+        HttpStatus.TOO_MANY_REQUESTS,
+      );
+    }
+
     const user = await this.prisma.user.findUnique({
       where: { email: dto.email },
     });
 
     if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
-      throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+      const nextCount = (record?.count ?? 0) + 1;
+      const lockedUntil =
+        nextCount >= MAX_FAILED_ATTEMPTS ? now + LOCK_DURATION_MS : null;
+      this.failedAttempts.set(emailKey, { count: nextCount, lockedUntil });
+
+      if (lockedUntil) {
+        throw new HttpException(
+          `Nhập sai mật khẩu ${MAX_FAILED_ATTEMPTS} lần liên tiếp. Tài khoản bị tạm khóa 15 phút.`,
+          HttpStatus.TOO_MANY_REQUESTS,
+        );
+      }
+
+      throw new UnauthorizedException(
+        `Email hoặc mật khẩu không đúng (còn ${MAX_FAILED_ATTEMPTS - nextCount} lần thử).`,
+      );
     }
+
+    this.failedAttempts.delete(emailKey);
 
     const role = UserRoleMapper.toLabel(user.role);
     const accessToken = await this.jwtService.signAsync({
       sub: user.id,
       email: user.email,
+      name: user.name,
       role,
+      roleEnum: user.role,
     });
 
     this.eventEmitter.emit(

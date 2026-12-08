@@ -301,13 +301,60 @@ export default function DashboardPage() {
             </div>
           </div>
 
-          {/* Overdue Loans Quick Alert */}
-          {summary?.overdueList && summary.overdueList.length > 0 && (
-            <div className="card-surface p-6 border-rose-200/80 space-y-3">
+          {/* Bottom Grid: Top 5 Most Borrowed Books + Overdue Loans */}
+          <div className="grid lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 card-surface p-6 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+                  <BookOpen className="w-4 h-4 text-blue-600" /> Top 5 sách được mượn
+                  nhiều nhất
+                </h3>
+                <Link
+                  href="/reports"
+                  className="text-xs font-semibold text-blue-600 hover:underline"
+                >
+                  Xem báo cáo →
+                </Link>
+              </div>
+              {!summary?.topBooks || summary.topBooks.length === 0 ? (
+                <p className="text-sm text-slate-400 py-6 text-center">
+                  Chưa có dữ liệu lưu thông.
+                </p>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {summary.topBooks.map((b, idx) => (
+                    <Link
+                      key={b.code}
+                      href={`/catalog/${encodeURIComponent(b.code)}`}
+                      className="py-2.5 flex items-center justify-between hover:bg-slate-50 px-2 rounded-lg transition"
+                    >
+                      <div className="flex items-center gap-3 min-w-0 pr-3">
+                        <span className="w-6 h-6 rounded-full bg-blue-50 text-blue-700 text-xs font-bold flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-semibold text-slate-900 truncate">
+                            {b.title}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {b.code} • {b.author}
+                          </p>
+                        </div>
+                      </div>
+                      <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-blue-50 text-blue-700 shrink-0">
+                        {b.borrowCount} lượt
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="lg:col-span-6 card-surface p-6 border-rose-200/80 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-base font-bold text-rose-700 flex items-center gap-2">
-                  <AlertTriangle className="w-4 h-4" /> Cảnh báo phiếu mượn quá hạn (
-                  {summary.overdueList.length})
+                  <AlertTriangle className="w-4 h-4" /> Phiếu mượn quá hạn (
+                  {summary?.overdueList?.length ?? 0})
                 </h3>
                 <Link
                   href="/loans/return"
@@ -316,29 +363,35 @@ export default function DashboardPage() {
                   Xử lý trả sách →
                 </Link>
               </div>
-              <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {summary.overdueList.slice(0, 6).map((item) => (
-                  <Link
-                    key={item.id}
-                    href={`/loans/${encodeURIComponent(item.id)}`}
-                    className="p-3.5 rounded-xl bg-rose-50/50 border border-rose-200/70 hover:bg-rose-50 transition flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="text-sm font-bold text-slate-900 truncate">
-                        {item.readerName}
-                      </p>
-                      <p className="text-xs text-slate-600">
-                        {item.id} • Hạn {item.due}
-                      </p>
-                    </div>
-                    <span className="text-xs font-bold text-rose-700 shrink-0">
-                      Trễ {item.overdueDays} ngày
-                    </span>
-                  </Link>
-                ))}
-              </div>
+              {!summary?.overdueList || summary.overdueList.length === 0 ? (
+                <p className="text-sm text-emerald-600 bg-emerald-50/70 rounded-xl py-6 text-center font-medium">
+                  Không có phiếu mượn nào quá hạn.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {summary.overdueList.slice(0, 5).map((item) => (
+                    <Link
+                      key={item.id}
+                      href={`/loans/${encodeURIComponent(item.id)}`}
+                      className="p-3 rounded-xl bg-rose-50/50 border border-rose-200/70 hover:bg-rose-50 transition flex items-center justify-between gap-2"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-slate-900 truncate">
+                          {item.readerName}
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          {item.id} • Hạn {item.due} • {item.bookCount} cuốn
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-rose-700 shrink-0">
+                        Trễ {item.overdueDays} ngày
+                      </span>
+                    </Link>
+                  ))}
+                </div>
+              )}
             </div>
-          )}
+          </div>
         </div>
       )}
     </AppShell>

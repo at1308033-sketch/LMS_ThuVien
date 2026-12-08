@@ -15,8 +15,8 @@ export class PrismaService
       );
       return;
     }
-    await this.$connect();
-    this.logger.log('Connected to NeonDB (PostgreSQL) via Prisma');
+    // Lazy connect avoids blocking serverless cold starts on non-DB routes like /api/health
+    this.logger.log('PrismaClient initialized for NeonDB (PostgreSQL)');
   }
 
   async onModuleDestroy() {

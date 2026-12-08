@@ -84,7 +84,7 @@ export default function SearchDocumentPage() {
         </form>
 
         {loading ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {[1, 2, 3, 4, 5, 6].map((i) => (
               <div key={i} className="card-surface h-40 animate-pulse bg-slate-100" />
             ))}
@@ -94,7 +94,7 @@ export default function SearchDocumentPage() {
             Không tìm thấy tài liệu phù hợp với bộ lọc hiện tại.
           </div>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
             {books.map((book) => (
               <div
                 key={book.code}
@@ -128,6 +128,11 @@ export default function SearchDocumentPage() {
                     <p className="text-xs text-slate-500 truncate mt-0.5">
                       {book.author}
                     </p>
+                    {book.status === 'Đang mượn' && book.expectedReturnDate && (
+                      <p className="text-[11px] font-semibold text-amber-700 mt-1">
+                        Dự kiến trả: {book.expectedReturnDate}
+                      </p>
+                    )}
                   </div>
                   <div className="flex items-center justify-between pt-2">
                     <span className="text-[11px] text-slate-500">{book.category}</span>

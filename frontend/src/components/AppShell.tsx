@@ -80,11 +80,43 @@ export function AppShell({
 
   useEffect(() => {
     if (!user) return;
-    api
-      .getNotifications()
-      .then((list) => setUnreadCount(list.filter((n) => !n.isRead).length))
-      .catch(() => {});
-  }, [user, pathname]);
+    let active = true;
+    const refreshUnread = () => {
+      api
+        .getNotifications()
+        .then((list) => {
+          if (active) setUnreadCount(list.filter((n) => !n.isRead).length);
+        })
+        .catch(() => {});
+    };
+
+    // Fetch once on initial mount per session instead of firing on every route click
+    const lastFetched = Number(sessionStorage.getItem('lms_notif_ts') || '0');
+    const cachedUnread = sessionStorage.getItem('lms_notif_unread');
+    if (cachedUnread !== null && Date.now() - lastFetched < 60000) {
+      setUnreadCount(Number(cachedUnread));
+    } else {
+      api
+        .getNotifications()
+        .then((list) => {
+          const count = list.filter((n) => !n.isRead).length;
+          sessionStorage.setItem('lms_notif_unread', String(count));
+          sessionStorage.setItem('lms_notif_ts', String(Date.now()));
+          if (active) setUnreadCount(count);
+        })
+        .catch(() => {});
+    }
+
+    const onUpdate = () => {
+      sessionStorage.removeItem('lms_notif_ts');
+      refreshUnread();
+    };
+    window.addEventListener('lms:notifications-updated', onUpdate);
+    return () => {
+      active = false;
+      window.removeEventListener('lms:notifications-updated', onUpdate);
+    };
+  }, [user]);
 
   if (loading || !user) {
     return (
@@ -221,13 +253,13 @@ export function AppShell({
   return (
     <div className="min-h-screen flex bg-slate-50">
       {/* Desktop Sidebar */}
-      <aside className="hidden lg:block w-64 shrink-0 fixed inset-y-0 left-0 z-40">
+      <aside className="hidden lg:block w-64 shrink-0 fixed inset-y-0 left-0 z-40 print:hidden">
         {sidebarContent}
       </aside>
 
       {/* Mobile Drawer */}
       {mobileOpen && (
-        <div className="lg:hidden fixed inset-0 z-50 flex">
+        <div className="lg:hidden fixed inset-0 z-50 flex print:hidden">
           <div
             className="fixed inset-0 bg-slate-900/60"
             onClick={() => setMobileOpen(false)}
@@ -237,8 +269,8 @@ export function AppShell({
       )}
 
       {/* Main content */}
-      <div className="flex-1 lg:pl-64 flex flex-col min-h-screen min-w-0">
-        <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 lg:px-8 flex items-center justify-between gap-4">
+      <div className="flex-1 lg:pl-64 print:pl-0 flex flex-col min-h-screen min-w-0">
+        <header className="sticky top-0 z-30 h-16 bg-white/90 backdrop-blur border-b border-slate-200 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4 print:hidden">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -330,7 +362,7 @@ export function AppShell({
           </div>
         </header>
 
-        <main className="flex-1 p-4 lg:p-8 max-w-7xl w-full mx-auto">
+        <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-6">
           {children}
         </main>
       </div>

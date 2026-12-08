@@ -10,6 +10,7 @@ import {
   Trash2,
   Lock,
   Unlock,
+  Download,
   X,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -157,14 +158,45 @@ export default function ReadersPage() {
     }
   };
 
+  const exportCsv = () => {
+    const header = ['Mã độc giả', 'Số thẻ', 'Họ tên', 'SĐT', 'Email', 'Nhóm', 'Trạng thái'];
+    const rows = filtered.map((r) => [
+      r.id,
+      r.card,
+      `"${r.name.replace(/"/g, '""')}"`,
+      r.phone,
+      r.email,
+      r.type,
+      r.status,
+    ]);
+    const csv = '\uFEFF' + [header, ...rows].map((row) => row.join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `danh-sach-doc-gia-${new Date().toISOString().slice(0, 10)}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
   return (
     <AppShell
       title="Quản lý độc giả"
       subtitle={`Hiển thị ${filtered.length} / ${readers.length} thẻ bạn đọc trong hệ thống`}
       actions={
-        <button type="button" onClick={openCreate} className="btn-primary">
-          <Plus className="w-4 h-4" /> Thêm độc giả
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={exportCsv}
+            disabled={filtered.length === 0}
+            className="btn-secondary hidden sm:inline-flex"
+          >
+            <Download className="w-4 h-4" /> Xuất CSV
+          </button>
+          <button type="button" onClick={openCreate} className="btn-primary">
+            <Plus className="w-4 h-4" /> Thêm độc giả
+          </button>
+        </div>
       }
     >
       {error ? (

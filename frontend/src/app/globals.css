@@ -31,3 +31,13 @@
     @apply inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-rose-700 active:scale-[0.98] disabled:opacity-60 transition;
   }
 }
+
+@media print {
+  body {
+    background-color: #ffffff !important;
+  }
+  .card-surface {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+}

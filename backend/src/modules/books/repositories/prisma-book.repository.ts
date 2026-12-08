@@ -14,7 +14,14 @@ export class PrismaBookRepository implements IBookRepository {
   findAll(): Promise<Book[]> {
     return this.prisma.book.findMany({
       orderBy: { code: 'asc' },
-      include: { supplier: true },
+      include: {
+        supplier: true,
+        loanItems: {
+          where: { returnedAt: null },
+          take: 1,
+          include: { loan: { select: { dueDate: true, id: true } } },
+        },
+      },
     });
   }
 
@@ -67,7 +74,14 @@ export class PrismaBookRepository implements IBookRepository {
     return this.prisma.book.findMany({
       where,
       orderBy: { code: 'asc' },
-      include: { supplier: true },
+      include: {
+        supplier: true,
+        loanItems: {
+          where: { returnedAt: null },
+          take: 1,
+          include: { loan: { select: { dueDate: true, id: true } } },
+        },
+      },
     });
   }
 

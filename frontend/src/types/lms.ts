@@ -27,6 +27,7 @@ export interface Book {
   description?: string | null;
   status: string;
   statusEnum?: string;
+  expectedReturnDate?: string | null;
   supplierId?: string | null;
   supplierName?: string | null;
   createdAt?: string;

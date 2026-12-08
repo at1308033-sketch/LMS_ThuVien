@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   Post,
@@ -57,5 +58,13 @@ export class LoansController {
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     return this.loansService.update(id, dto, user);
+  }
+
+  @Delete(':id')
+  cancel(
+    @Param('id') id: string,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.loansService.cancelWithinGraceWindow(id, user);
   }
 }

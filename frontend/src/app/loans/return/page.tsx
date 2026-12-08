@@ -1,8 +1,8 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, RotateCcw, Calculator } from 'lucide-react';
+import { ArrowLeft, RotateCcw, Calculator, Search } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useToast } from '@/context/ToastContext';
@@ -12,6 +12,7 @@ import type { FineCalculationResult, Loan } from '@/types/lms';
 export default function ReturnBookPage() {
   const { showToast } = useToast();
   const [loans, setLoans] = useState<Loan[]>([]);
+  const [q, setQ] = useState('');
   const [selectedLoanId, setSelectedLoanId] = useState('');
   const [damagedBooks, setDamagedBooks] = useState(0);
   const [preview, setPreview] = useState<FineCalculationResult | null>(null);
@@ -72,6 +73,18 @@ export default function ReturnBookPage() {
     }
   };
 
+  const filteredLoans = useMemo(() => {
+    const query = q.trim().toLowerCase();
+    if (!query) return loans;
+    return loans.filter(
+      (l) =>
+        l.id.toLowerCase().includes(query) ||
+        l.readerName.toLowerCase().includes(query) ||
+        l.readerId.toLowerCase().includes(query) ||
+        l.books.some((b) => b.toLowerCase().includes(query)),
+    );
+  }, [loans, q]);
+
   const selectedLoan = loans.find((l) => l.id === selectedLoanId);
 
   return (
@@ -86,16 +99,28 @@ export default function ReturnBookPage() {
     >
       <div className="grid lg:grid-cols-12 gap-6">
         <div className="lg:col-span-7 card-surface p-6 space-y-4">
-          <h3 className="text-base font-bold text-slate-900">
-            Chọn phiếu mượn cần trả ({loans.length})
-          </h3>
-          {loans.length === 0 ? (
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <h3 className="text-base font-bold text-slate-900">
+              Chọn phiếu mượn cần trả ({filteredLoans.length})
+            </h3>
+            <div className="relative sm:w-72">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="text"
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder="Quét/nhập mã phiếu, độc giả, mã sách..."
+                className="input-field pl-11 py-2 text-xs"
+              />
+            </div>
+          </div>
+          {filteredLoans.length === 0 ? (
             <p className="text-sm text-slate-400 py-8 text-center">
-              Tất cả phiếu mượn đều đã được trả.
+              Không tìm thấy phiếu mượn đang mở phù hợp.
             </p>
           ) : (
             <div className="space-y-3">
-              {loans.map((loan) => (
+              {filteredLoans.map((loan) => (
                 <button
                   key={loan.id}
                   type="button"

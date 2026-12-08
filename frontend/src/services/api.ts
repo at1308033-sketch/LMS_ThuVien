@@ -141,6 +141,8 @@ export const api = {
     unwrap<Loan>(client.post('/loans', payload)),
   updateLoan: (id: string, payload: Record<string, unknown>) =>
     unwrap<Loan>(client.put(`/loans/${encodeURIComponent(id)}`, payload)),
+  cancelLoan: (id: string) =>
+    unwrap<{ message: string }>(client.delete(`/loans/${encodeURIComponent(id)}`)),
 
   // Fines
   getFines: () => unwrap<Fine[]>(client.get('/fines')),
@@ -206,6 +208,10 @@ export const api = {
     ),
   markAllNotificationsRead: () =>
     unwrap<{ message: string }>(client.patch('/notifications/read-all')),
+  sendDueReminders: () =>
+    unwrap<{ remindedCount: number; message: string }>(
+      client.post('/notifications/send-due-reminders'),
+    ),
   deleteNotification: (id: string) =>
     unwrap<{ message: string }>(
       client.delete(`/notifications/${encodeURIComponent(id)}`),

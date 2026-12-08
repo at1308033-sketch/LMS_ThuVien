@@ -32,8 +32,15 @@ export class BooksService {
   ) {}
 
   private serialize(
-    book: Book & { supplier?: { id: string; name: string } | null },
+    book: Book & {
+      supplier?: { id: string; name: string } | null;
+      loanItems?: Array<{
+        returnedAt?: Date | null;
+        loan?: { dueDate?: Date; id?: string } | null;
+      }>;
+    },
   ) {
+    const activeLoanItem = (book.loanItems || []).find((i) => !i.returnedAt);
     return {
       code: book.code,
       cover: book.cover,
@@ -45,6 +52,9 @@ export class BooksService {
       description: book.description,
       status: BookStatusMapper.toLabel(book.status),
       statusEnum: book.status,
+      expectedReturnDate: activeLoanItem?.loan?.dueDate
+        ? activeLoanItem.loan.dueDate.toISOString().slice(0, 10)
+        : null,
       supplierId: book.supplierId,
       supplierName: book.supplier?.name ?? null,
       createdAt: book.createdAt,

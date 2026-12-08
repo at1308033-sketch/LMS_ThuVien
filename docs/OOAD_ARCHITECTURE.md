@@ -268,5 +268,38 @@ sequenceDiagram
 | **Supplier (Nhà cung cấp)** | CRUD, tìm kiếm & lọc trạng thái, bật/tắt trạng thái hợp tác nhanh, xem danh sách đầu sách đang cung cấp. |
 | **Notification (Thông báo)** | Tự động sinh qua Observer Pattern, tạo thông báo nội bộ, lọc Chưa đọc/Tất cả, đánh dấu đã đọc (1 hoặc tất cả), xóa thông báo. |
 | **AuditLog (Nhật ký)** | Tự động ghi mọi hành động nghiệp vụ qua Observer Pattern, tìm kiếm + lọc theo hành động, xuất CSV kiểm toán. |
-| **Report (Báo cáo)** | Tổng hợp KPI thật từ NeonDB, biểu đồ lưu thông 6 tháng & tỷ lệ kho sách, Top 5 sách mượn nhiều, Top 5 độc giả tích cực, danh sách phiếu quá hạn, xuất CSV. |
+| **Report (Báo cáo)** | Tổng hợp KPI thật từ NeonDB, biểu đồ lưu thông 6 tháng, tỷ lệ kho sách & cơ cấu thể loại, Top 5 sách mượn nhiều, Top 5 độc giả tích cực, danh sách phiếu quá hạn, xuất CSV & In/PDF 1 click. |
+
+---
+
+## 8. Đối Chiếu Báo Cáo Đồ Án Cũ (`BaoCaoDoAn_HeTHongThuVien.docx`) & Nâng Cấp
+
+| Hạng mục từ `BaoCaoDoAn_HeTHongThuVien.docx` | Hiện trạng bản cũ (React Vite + Laravel + MySQL) | Nâng cấp ở bản phục dựng (Next.js 15 + NestJS 11 + NeonDB + Vercel) |
+|---|---|---|
+| **UC-01 / RQ-05**: Bảo mật đăng nhập & chống brute-force | Chỉ lưu `localStorage`, không có JWT Guard, chưa khóa sau 5 lần sai | JWT + `Passport` + `bcryptjs` (cost 10) + khóa 15 phút sau 5 lần nhập sai liên tiếp (`AuthService`, 429 Too Many Requests). |
+| **UC-02 / RQ-14 / RQ-15**: Tạo phiếu mượn, quét mã vạch, hủy trong 10p | Chưa kiểm tra hạn mức/nợ phạt, chưa có ô quét mã vạch, chưa có bảng 5 phiếu gần nhất, chưa có hủy trong 10p | Đầy đủ ô quét mã vạch USB (`Enter`), bảng **5 phiếu mượn gần nhất**, kiểm tra nợ phạt & hạn mức (`BorrowingPolicyFactory`), hủy phiếu trong 10 phút (`DELETE /api/loans/:id`). |
+| **UC-03 / TC03**: Tra cứu sách, hạn trả dự kiến, phân trang, CSV | Chưa hiển thị ngày hẹn trả dự kiến của sách đang mượn | Hiển thị ngày **Dự kiến trả** khi sách đang mượn, phân trang 10 sách/trang, chế độ Bảng ↔ Lưới ảnh bìa, xuất CSV danh mục sách. |
+| **UC-04 / TC06**: Gia hạn sách (7 / 14 / 21 ngày) | Chưa chặn khi có người đặt trước hoặc vượt số lần gia hạn | Chọn nhanh **7 / 14 / 21 ngày**, áp dụng **State Pattern** (tối đa 2 lần) & chặn gia hạn khi sách có phiếu đặt trước hoặc thẻ bị khóa. |
+| **UC-05 / TC05**: Trả sách & tự động tính phạt | Chưa dùng Strategy Pattern cho từng nhóm độc giả | Tự động tính phạt theo **Strategy Pattern** (`Student` 5k / `Lecturer` 3k miễn 2 ngày / `Public` 8k + hư hỏng 50k), tự động cảnh báo hàng chờ đặt trước. |
+| **UC-06 / RQ-23 / TC09**: Báo cáo, biểu đồ & Xuất PDF/CSV | Biểu đồ `monthly-loans` bị hardcode số liệu giả | Truy vấn thật từ NeonDB (6 tháng gần nhất, 3 biểu đồ Chart.js, Top 5 sách & độc giả, quá hạn), hỗ trợ **In / Xuất PDF** và **Xuất CSV**. |
+| **UC-15**: In biên lai phiếu mượn | Chưa có mẫu in biên lai | Nút **In biên lai** ngay tại `/loans/[id]` với layout `@media print` chuẩn (ẩn Sidebar/Header, có khung ký tên). |
+| **RQ-09**: Nhắc hạn trả sách trước 3 ngày | Chưa có endpoint quét & gửi nhắc hạn | Endpoint `POST /api/notifications/send-due-reminders` + nút **Nhắc hạn trả (3 ngày)** trên `/notifications` gửi qua `NotificationDispatcherService`. |
+| **RQ-18**: Phân quyền RBAC | Chưa có quản trị tài khoản phân quyền | Module `UsersModule` bảo vệ bởi `RolesGuard` (`ADMIN` vs `LIBRARIAN`) + trang `/users`. |
+| **Hiệu năng Cloud (Vercel + NeonDB)** | Chưa tối ưu vùng triển khai (`iad1` gọi sang NeonDB Singapore tốn 4–5s) | Ghim `"regions": ["sin1"]` (Singapore) cho cả Backend & Frontend, xác thực JWT stateless (0 DB query/request), gộp truy vấn `groupBy`, cache badge thông báo trên UI. |
+
+---
+
+## 9. Bảng Kết Quả Kiểm Thử Tự Động (Jest Unit Tests + Production Build)
+
+- **Backend Jest (`npm test`)**: **9/9 test suites — 23/23 tests PASS**:
+  - `auth.service.spec.ts` (UC-01: khóa tài khoản sau 5 lần đăng nhập sai)
+  - `domain-id.factory.spec.ts` (Factory Pattern sinh mã `LN-`, `RD-`, `FN-`, `LIB-YYYY-XXX`)
+  - `fine-calculation.strategy.spec.ts` (Strategy Pattern tính phạt SV / GV / Độc giả tự do + hư hỏng)
+  - `borrowing-policy.strategy.spec.ts` (Strategy Pattern hạn mức mượn & thời hạn mặc định)
+  - `loan.state.spec.ts` & `book.state.spec.ts` (State Pattern kiểm soát chuyển trạng thái)
+  - `books.service.spec.ts` (Repository Pattern + DIP + Observer Pattern)
+  - `users.service.spec.ts` (RBAC chặn tự xóa & xóa Admin cuối cùng)
+  - `fines.service.spec.ts` (Chặn xóa khoản phạt đã thu tiền)
+- **Frontend Next.js (`npm run build`)**: 24/24 App Router routes biên dịch thành công không lỗi TypeScript.
+
 

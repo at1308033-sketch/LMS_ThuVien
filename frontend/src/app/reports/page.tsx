@@ -2,7 +2,14 @@
 
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { BarChart3, Download, AlertTriangle, Award, BookOpen } from 'lucide-react';
+import {
+  BarChart3,
+  Download,
+  AlertTriangle,
+  Award,
+  BookOpen,
+  Printer,
+} from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { api } from '@/services/api';
 import type { ReportSummary } from '@/types/lms';
@@ -49,10 +56,18 @@ export default function ReportsPage() {
       title="Báo cáo tổng hợp"
       subtitle="Phân tích kho sách, lưu thông, top tài liệu/độc giả và cảnh báo quá hạn từ NeonDB"
       actions={
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 print:hidden">
           <Link href="/reports/charts" className="btn-secondary">
             <BarChart3 className="w-4 h-4" /> Xem biểu đồ
           </Link>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            disabled={!summary}
+            className="btn-secondary"
+          >
+            <Printer className="w-4 h-4" /> In / PDF
+          </button>
           <button
             type="button"
             onClick={exportCsv}

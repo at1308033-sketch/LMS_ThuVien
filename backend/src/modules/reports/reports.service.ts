@@ -14,14 +14,10 @@ export class ReportsService {
   async summary() {
     const now = new Date();
     const [
-      books,
       readers,
       loans,
-      finesAgg,
-      unpaidFinesAgg,
-      availableBooks,
-      borrowedBooks,
-      maintenanceBooks,
+      bookStatusGroups,
+      fineStatusGroups,
       activeLoans,
       overdueLoans,
       pendingReservations,
@@ -30,17 +26,16 @@ export class ReportsService {
       topReaderLoans,
       overdueLoanRows,
     ] = await Promise.all([
-      this.prisma.book.count(),
       this.prisma.reader.count(),
       this.prisma.loan.count(),
-      this.prisma.fine.aggregate({ _sum: { amount: true } }),
-      this.prisma.fine.aggregate({
-        where: { status: FineStatus.UNPAID },
+      this.prisma.book.groupBy({
+        by: ['status'],
+        _count: { code: true },
+      }),
+      this.prisma.fine.groupBy({
+        by: ['status'],
         _sum: { amount: true },
       }),
-      this.prisma.book.count({ where: { status: BookStatus.AVAILABLE } }),
-      this.prisma.book.count({ where: { status: BookStatus.BORROWED } }),
-      this.prisma.book.count({ where: { status: BookStatus.MAINTENANCE } }),
       this.prisma.loan.count({ where: { status: { not: LoanStatus.RETURNED } } }),
       this.prisma.loan.count({
         where: {
@@ -81,23 +76,48 @@ export class ReportsService {
       }),
     ]);
 
-    const topBookCodes = topBookItems.map((b) => b.bookCode);
-    const topBookDetails = topBookCodes.length
-      ? await this.prisma.book.findMany({
-          where: { code: { in: topBookCodes } },
-          select: { code: true, title: true, author: true },
-        })
-      : [];
-    const bookMap = new Map(topBookDetails.map((b) => [b.code, b]));
+    const statusCount = (st: BookStatus) =>
+      bookStatusGroups.find((g) => g.status === st)?._count.code ?? 0;
+    const availableBooks = statusCount(BookStatus.AVAILABLE);
+    const borrowedBooks = statusCount(BookStatus.BORROWED);
+    const maintenanceBooks = statusCount(BookStatus.MAINTENANCE);
+    const books = availableBooks + borrowedBooks + maintenanceBooks;
 
+    const unpaidFines =
+      fineStatusGroups.find((g) => g.status === FineStatus.UNPAID)?._sum
+        .amount ?? 0;
+    const paidFines =
+      fineStatusGroups.find((g) => g.status === FineStatus.PAID)?._sum.amount ??
+      0;
+
+    const topBookCodes = topBookItems.map((b) => b.bookCode);
     const topReaderIds = topReaderLoans.map((r) => r.readerId);
-    const topReaderDetails = topReaderIds.length
-      ? await this.prisma.reader.findMany({
-          where: { id: { in: topReaderIds } },
-          select: { id: true, name: true, card: true },
-        })
-      : [];
-    const readerMap = new Map(topReaderDetails.map((r) => [r.id, r]));
+
+    const [topBookDetails, topReaderDetails] = await Promise.all([
+      topBookCodes.length
+        ? this.prisma.book.findMany({
+            where: { code: { in: topBookCodes } },
+            select: { code: true, title: true, author: true },
+          })
+        : Promise.resolve(
+            [] as Array<{ code: string; title: string; author: string }>,
+          ),
+      topReaderIds.length
+        ? this.prisma.reader.findMany({
+            where: { id: { in: topReaderIds } },
+            select: { id: true, name: true, card: true },
+          })
+        : Promise.resolve(
+            [] as Array<{ id: string; name: string; card: string }>,
+          ),
+    ]);
+
+    const bookMap = new Map(
+      topBookDetails.map((b) => [b.code, b] as const),
+    );
+    const readerMap = new Map(
+      topReaderDetails.map((r) => [r.id, r] as const),
+    );
 
     return {
       books,
@@ -106,8 +126,8 @@ export class ReportsService {
       activeLoans,
       overdueLoans,
       pendingReservations,
-      fines: finesAgg._sum.amount ?? 0,
-      unpaidFines: unpaidFinesAgg._sum.amount ?? 0,
+      fines: unpaidFines + paidFines,
+      unpaidFines,
       bookStatus: {
         available: availableBooks,
         borrowed: borrowedBooks,
@@ -151,10 +171,12 @@ export class ReportsService {
 
   async monthlyLoans() {
     const now = new Date();
+    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
     const months: string[] = [];
     const values: number[] = [];
 
-    const allLoans = await this.prisma.loan.findMany({
+    const recentLoans = await this.prisma.loan.findMany({
+      where: { loanDate: { gte: sixMonthsAgo } },
       select: { loanDate: true },
     });
 
@@ -164,7 +186,7 @@ export class ReportsService {
       const m = d.getMonth();
       months.push(`T${m + 1}/${String(y).slice(-2)}`);
 
-      const count = allLoans.filter((loan) => {
+      const count = recentLoans.filter((loan) => {
         const ld = new Date(loan.loanDate);
         return ld.getFullYear() === y && ld.getMonth() === m;
       }).length;

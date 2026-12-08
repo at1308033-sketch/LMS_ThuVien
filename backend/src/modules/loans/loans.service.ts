@@ -462,4 +462,54 @@ export class LoansService {
       waitingReservationsCount: waitingReservations.length,
     };
   }
+
+  /**
+   * RQ-15: Allow librarian to cancel a mistakenly created loan within 10 minutes of creation.
+   */
+  async cancelWithinGraceWindow(id: string, actor?: AuthenticatedUser) {
+    const existing = await this.prisma.loan.findUnique({
+      where: { id },
+      include: { reader: true, items: true },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy phiếu mượn ${id}`);
+    }
+    if (existing.status === LoanStatus.RETURNED) {
+      throw new BadRequestException('Phiếu mượn đã trả sách, không thể hủy.');
+    }
+
+    const elapsedMs = Date.now() - new Date(existing.createdAt).getTime();
+    const tenMinutesMs = 10 * 60 * 1000;
+    if (elapsedMs > tenMinutesMs) {
+      throw new BadRequestException(
+        'Chỉ được phép hủy phiếu mượn trong vòng 10 phút đầu sau khi tạo (RQ-15). Hãy dùng chức năng Trả sách.',
+      );
+    }
+
+    const bookCodes = existing.items.map((item) => item.bookCode);
+    await this.prisma.$transaction(async (tx) => {
+      await tx.loan.delete({ where: { id } });
+      if (bookCodes.length > 0) {
+        await tx.book.updateMany({
+          where: { code: { in: bookCodes } },
+          data: { status: BookStatus.AVAILABLE },
+        });
+      }
+    });
+
+    this.eventEmitter.emit(
+      DomainEvents.AUDIT_RECORDED,
+      new AuditEventPayload(
+        'Hủy phiếu mượn (trong 10 phút)',
+        `Hủy phiếu ${id} của ${existing.reader?.name ?? existing.readerId} (Hoàn sách: ${bookCodes.join(', ')})`,
+        actor?.name ?? 'System',
+        actor?.email,
+        actor?.id,
+      ),
+    );
+
+    return {
+      message: `Đã hủy phiếu mượn ${id} và hoàn lại trạng thái Sẵn sàng cho ${bookCodes.length} cuốn sách.`,
+    };
+  }
 }
