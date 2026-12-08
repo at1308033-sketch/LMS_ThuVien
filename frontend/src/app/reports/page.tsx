@@ -17,12 +17,20 @@ import type { ReportSummary } from '@/types/lms';
 export default function ReportsPage() {
   const [summary, setSummary] = useState<ReportSummary | null>(null);
   const [loading, setLoading] = useState(true);
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
+  const [category, setCategory] = useState('Tất cả');
 
-  useEffect(() => {
+  const loadSummary = (params?: { from?: string; to?: string; category?: string }) => {
+    setLoading(true);
     api
-      .getReportSummary()
+      .getReportSummary(params)
       .then(setSummary)
       .finally(() => setLoading(false));
+  };
+
+  useEffect(() => {
+    loadSummary();
   }, []);
 
   const exportCsv = () => {
@@ -85,6 +93,75 @@ export default function ReportsPage() {
         </div>
       ) : (
         <div className="space-y-6">
+          {/* UC-06: Date Range & Category Filter */}
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              loadSummary({
+                from: fromDate || undefined,
+                to: toDate || undefined,
+                category: category !== 'Tất cả' ? category : undefined,
+              });
+            }}
+            className="card-surface p-4 flex flex-wrap items-end gap-3 print:hidden"
+          >
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Từ ngày
+              </label>
+              <input
+                type="date"
+                value={fromDate}
+                onChange={(e) => setFromDate(e.target.value)}
+                className="input-field py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Đến ngày
+              </label>
+              <input
+                type="date"
+                value={toDate}
+                onChange={(e) => setToDate(e.target.value)}
+                className="input-field py-2 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-semibold text-slate-600 mb-1">
+                Thể loại sách
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="input-field py-2 text-xs min-w-[160px]"
+              >
+                <option value="Tất cả">Tất cả thể loại</option>
+                {summary.categories.map((c) => (
+                  <option key={c.name} value={c.name}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button type="submit" className="btn-primary py-2 text-xs">
+              Áp dụng bộ lọc
+            </button>
+            {(fromDate || toDate || category !== 'Tất cả') && (
+              <button
+                type="button"
+                onClick={() => {
+                  setFromDate('');
+                  setToDate('');
+                  setCategory('Tất cả');
+                  loadSummary();
+                }}
+                className="btn-secondary py-2 text-xs"
+              >
+                Xóa lọc
+              </button>
+            )}
+          </form>
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
             <div className="card-surface p-5">
               <p className="text-xs font-bold uppercase text-slate-500">Tổng sách</p>

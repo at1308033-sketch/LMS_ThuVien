@@ -16,6 +16,7 @@ import {
   ShieldCheck,
   BookmarkCheck,
   UserCog,
+  DatabaseBackup,
   PlusCircle,
   RotateCcw,
   CalendarClock,
@@ -42,6 +43,12 @@ const mainMenu = [
   { label: 'Báo cáo', href: '/reports', icon: BarChart3 },
   { label: 'Audit Log', href: '/audit-log', icon: ShieldCheck },
   { label: 'Nhân sự (Admin)', href: '/users', icon: UserCog, adminOnly: true },
+  {
+    label: 'Sao lưu & Khôi phục',
+    href: '/system',
+    icon: DatabaseBackup,
+    adminOnly: true,
+  },
 ];
 
 const loanSubmenu = [
@@ -75,11 +82,13 @@ export function AppShell({
   useEffect(() => {
     if (!loading && !user) {
       router.replace('/login');
+    } else if (!loading && user?.role === 'reader') {
+      router.replace('/portal');
     }
   }, [loading, user, router]);
 
   useEffect(() => {
-    if (!user) return;
+    if (!user || user.role === 'reader') return;
     let active = true;
     const refreshUnread = () => {
       api

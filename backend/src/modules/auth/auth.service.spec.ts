@@ -10,12 +10,16 @@ describe('AuthService (UC-01 Brute-force protection)', () => {
   let mockEmitter: jest.Mocked<EventEmitter2>;
 
   beforeEach(() => {
+    delete process.env.SMTP_HOST;
     mockPrisma = {
       user: {
         findUnique: jest.fn().mockResolvedValue(null),
       },
     };
-    mockJwt = { signAsync: jest.fn() } as any;
+    mockJwt = {
+      signAsync: jest.fn().mockResolvedValue('mock-jwt-token'),
+      verifyAsync: jest.fn(),
+    } as any;
     mockEmitter = { emit: jest.fn() } as any;
     service = new AuthService(mockPrisma, mockJwt, mockEmitter);
   });
@@ -39,5 +43,26 @@ describe('AuthService (UC-01 Brute-force protection)', () => {
     } catch (err: any) {
       expect(err.getStatus()).toBe(429);
     }
+  });
+
+  it('generates a 6-digit OTP and resets password on valid OTP (UC-01 AF-1)', async () => {
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: 1,
+      name: 'Admin',
+      email: 'admin@library.vn',
+      passwordHash: 'old-hash',
+    });
+    mockPrisma.user.update = jest.fn().mockResolvedValue({});
+
+    const forgot = await service.forgotPassword({ email: 'admin@library.vn' });
+    expect(forgot.demoOtp).toMatch(/^\d{6}$/);
+
+    const reset = await service.resetPassword({
+      email: 'admin@library.vn',
+      otp: forgot.demoOtp!,
+      newPass: 'newpass123',
+    });
+    expect(reset.message).toContain('thành công');
+    expect(mockPrisma.user.update).toHaveBeenCalledTimes(1);
   });
 });

@@ -9,9 +9,12 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { UserRole } from '@prisma/client';
 import { ReadersService } from './readers.service';
 import { CreateReaderDto, UpdateReaderDto } from './dto/reader.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import {
   AuthenticatedUser,
   CurrentUser,
@@ -19,7 +22,8 @@ import {
 
 @ApiTags('Readers')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.LIBRARIAN)
 @Controller('readers')
 export class ReadersController {
   constructor(private readonly readersService: ReadersService) {}

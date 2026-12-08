@@ -15,9 +15,12 @@ import {
 import { FileInterceptor } from '@nestjs/platform-express';
 import { ApiBearerAuth, ApiConsumes, ApiTags } from '@nestjs/swagger';
 import { memoryStorage } from 'multer';
+import { UserRole } from '@prisma/client';
 import { BooksService } from './books.service';
 import { CreateBookDto, UpdateBookDto } from './dto/book.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
 import {
   AuthenticatedUser,
   CurrentUser,
@@ -66,12 +69,19 @@ export class BooksController {
     return this.booksService.findAll(q, category, status);
   }
 
+  @Get(':code/related')
+  findRelated(@Param('code') code: string) {
+    return this.booksService.findRelated(code);
+  }
+
   @Get(':code')
   findOne(@Param('code') code: string) {
     return this.booksService.findOne(code);
   }
 
   @Post()
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.LIBRARIAN)
   @ApiConsumes('multipart/form-data', 'application/json')
   @UseInterceptors(FileInterceptor('cover', coverUploadConfig))
   create(
@@ -83,6 +93,8 @@ export class BooksController {
   }
 
   @Put(':code')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.LIBRARIAN)
   @ApiConsumes('multipart/form-data', 'application/json')
   @UseInterceptors(FileInterceptor('cover', coverUploadConfig))
   update(
@@ -95,6 +107,8 @@ export class BooksController {
   }
 
   @Delete(':code')
+  @UseGuards(RolesGuard)
+  @Roles(UserRole.ADMIN, UserRole.LIBRARIAN)
   remove(@Param('code') code: string, @CurrentUser() user?: AuthenticatedUser) {
     return this.booksService.remove(code, user);
   }

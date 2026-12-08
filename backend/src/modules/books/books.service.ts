@@ -132,6 +132,33 @@ export class BooksService {
     return this.serialize(book);
   }
 
+  /**
+   * RQ-12: Return up to 4 related books (same category or author), prioritizing available titles.
+   */
+  async findRelated(code: string) {
+    const current = await this.bookRepository.findById(code);
+    if (!current) {
+      throw new NotFoundException(`Không tìm thấy sách với mã ${code}`);
+    }
+    const all = await this.bookRepository.findAll();
+    const candidates = all
+      .filter(
+        (b) =>
+          b.code !== current.code &&
+          (b.category === current.category || b.author === current.author),
+      )
+      .sort((a, b) => {
+        const score = (x: Book) =>
+          (x.status === BookStatus.AVAILABLE ? 10 : 0) +
+          (x.category === current.category ? 5 : 0) +
+          (x.author === current.author ? 3 : 0);
+        return score(b) - score(a);
+      })
+      .slice(0, 4);
+
+    return candidates.map((b) => this.serialize(b));
+  }
+
   async update(
     code: string,
     dto: UpdateBookDto,

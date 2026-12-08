@@ -11,8 +11,11 @@ import {
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { LoansService } from './loans.service';
-import { CreateLoanDto, UpdateLoanDto } from './dto/loan.dto';
+import { CreateLoanDto, ReturnLoanItemsDto, UpdateLoanDto } from './dto/loan.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorators/roles.decorator';
+import { UserRole } from '@prisma/client';
 import {
   AuthenticatedUser,
   CurrentUser,
@@ -20,7 +23,8 @@ import {
 
 @ApiTags('Loans')
 @ApiBearerAuth()
-@UseGuards(JwtAuthGuard)
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles(UserRole.ADMIN, UserRole.LIBRARIAN)
 @Controller('loans')
 export class LoansController {
   constructor(private readonly loansService: LoansService) {}
@@ -58,6 +62,15 @@ export class LoansController {
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     return this.loansService.update(id, dto, user);
+  }
+
+  @Post(':id/return-items')
+  returnItems(
+    @Param('id') id: string,
+    @Body() dto: ReturnLoanItemsDto,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.loansService.returnItems(id, dto, user);
   }
 
   @Delete(':id')

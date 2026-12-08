@@ -8,7 +8,6 @@ import {
   CheckCircle2,
   Info,
   Search,
-  ScanBarcode,
   Clock,
 } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
@@ -32,7 +31,6 @@ export default function LoansCreatePage() {
       .slice(0, 10);
 
   const [readerId, setReaderId] = useState('');
-  const [barcodeInput, setBarcodeInput] = useState('');
   const [selectedBooks, setSelectedBooks] = useState<string[]>([]);
   const [bookSearch, setBookSearch] = useState('');
   const [date, setDate] = useState(today);
@@ -76,41 +74,6 @@ export default function LoansCreatePage() {
     );
   };
 
-  // RQ-14 / UC-02: USB Barcode / QR quick scanner handler (Enter to match reader card/ID or book code)
-  const handleBarcodeScan = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key !== 'Enter') return;
-    e.preventDefault();
-    const raw = barcodeInput.trim().toLowerCase();
-    if (!raw) return;
-
-    const matchedReader = readers.find(
-      (r) => r.id.toLowerCase() === raw || r.card.toLowerCase() === raw,
-    );
-    if (matchedReader) {
-      handleReaderChange(matchedReader.id);
-      showToast(`Đã nhận diện độc giả: ${matchedReader.name}`, 'success');
-      setBarcodeInput('');
-      return;
-    }
-
-    const matchedBook = books.find((b) => b.code.toLowerCase() === raw);
-    if (matchedBook) {
-      if (!selectedBooks.includes(matchedBook.code)) {
-        setSelectedBooks((prev) => [...prev, matchedBook.code]);
-        showToast(`Đã thêm sách: ${matchedBook.title}`, 'success');
-      } else {
-        showToast(`Sách ${matchedBook.code} đã có trong danh sách`, 'info');
-      }
-      setBarcodeInput('');
-      return;
-    }
-
-    showToast(
-      `Không tìm thấy thẻ độc giả hoặc sách sẵn sàng khớp với mã "${barcodeInput.trim()}"`,
-      'warning',
-    );
-  };
-
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!readerId) {
@@ -142,7 +105,7 @@ export default function LoansCreatePage() {
   return (
     <AppShell
       title="Tạo phiếu mượn sách"
-      subtitle="Hỗ trợ quét mã vạch (RQ-14), kiểm tra hạn mức mượn (Strategy) và trạng thái sách (State)"
+      subtitle="Kiểm tra hạn mức mượn (Borrowing Policy Strategy), nợ phạt và trạng thái sách (State Pattern)"
       actions={
         <Link href="/loans" className="btn-secondary">
           <ArrowLeft className="w-4 h-4" /> Danh sách phiếu
@@ -151,22 +114,6 @@ export default function LoansCreatePage() {
     >
       <div className="grid xl:grid-cols-12 gap-6 items-start">
         <form onSubmit={handleSubmit} className="xl:col-span-8 space-y-6">
-          {/* Quick Barcode / QR Scanner Input */}
-          <div className="card-surface p-5 bg-blue-50/40 border-blue-200/80 space-y-2">
-            <label className="text-xs font-bold uppercase tracking-wider text-blue-800 flex items-center gap-2">
-              <ScanBarcode className="w-4 h-4 text-blue-600" /> Quét mã vạch / Nhập
-              nhanh mã thẻ hoặc mã sách (nhấn Enter)
-            </label>
-            <input
-              type="text"
-              value={barcodeInput}
-              onChange={(e) => setBarcodeInput(e.target.value)}
-              onKeyDown={handleBarcodeScan}
-              placeholder="Ví dụ: RD-5431, LIB-2026-346 hoặc BK-3460 rồi nhấn Enter..."
-              className="input-field bg-white"
-            />
-          </div>
-
           <div className="card-surface p-6 space-y-4">
             <h3 className="text-base font-bold text-slate-900">
               1. Thông tin độc giả & thời hạn

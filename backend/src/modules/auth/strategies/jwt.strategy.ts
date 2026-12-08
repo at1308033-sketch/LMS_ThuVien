@@ -10,12 +10,14 @@ export interface JwtPayload {
   email: string;
   name?: string;
   role: string;
-  roleEnum?: UserRole;
+  roleEnum?: UserRole | 'READER';
+  readerId?: string;
+  readerCard?: string;
 }
 
 /**
- * Stateless JWT validation (0 DB roundtrips per request when claims are present),
- * falling back to DB lookup only for legacy tokens without embedded name/roleEnum.
+ * Stateless JWT validation (0 DB roundtrips per request) supporting both Staff (ADMIN/LIBRARIAN)
+ * and Reader Self-Service Portal (READER) sessions.
  */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
@@ -30,6 +32,18 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: JwtPayload) {
+    if (payload.role === 'reader' && payload.readerId) {
+      return {
+        id: 0,
+        email: payload.email,
+        name: payload.name || payload.email,
+        role: 'reader',
+        roleEnum: 'READER',
+        readerId: payload.readerId,
+        readerCard: payload.readerCard,
+      };
+    }
+
     if (payload.sub && payload.email && payload.name && payload.roleEnum) {
       return {
         id: payload.sub,

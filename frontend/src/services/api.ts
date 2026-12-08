@@ -82,6 +82,29 @@ export const api = {
     }
     return data;
   },
+  readerLogin: async (email: string, card: string): Promise<AuthUser> => {
+    const data = await unwrap<AuthUser>(
+      client.post('/auth/reader-login', { email, card }),
+    );
+    if (typeof window !== 'undefined' && data.accessToken) {
+      localStorage.setItem('lms_token', data.accessToken);
+      localStorage.setItem('lms_user', JSON.stringify(data));
+    }
+    return data;
+  },
+  forgotPassword: (email: string) =>
+    unwrap<{ message: string; challengeToken?: string; demoOtp?: string }>(
+      client.post('/auth/forgot-password', { email }),
+    ),
+  resetPassword: (
+    email: string,
+    otp: string,
+    newPass: string,
+    challengeToken?: string,
+  ) =>
+    unwrap<{ message: string }>(
+      client.post('/auth/reset-password', { email, otp, newPass, challengeToken }),
+    ),
   me: () => unwrap<AuthUser>(client.get('/auth/me')),
   logout: async () => {
     try {
@@ -109,6 +132,8 @@ export const api = {
     unwrap<Book[]>(client.get('/books', { params })),
   getBookByCode: (code: string) =>
     unwrap<Book>(client.get(`/books/${encodeURIComponent(code)}`)),
+  getRelatedBooks: (code: string) =>
+    unwrap<Book[]>(client.get(`/books/${encodeURIComponent(code)}/related`)),
   createBook: (payload: FormData | Record<string, unknown>) =>
     unwrap<Book>(client.post('/books', payload)),
   updateBook: (code: string, payload: FormData | Record<string, unknown>) =>
@@ -141,6 +166,13 @@ export const api = {
     unwrap<Loan>(client.post('/loans', payload)),
   updateLoan: (id: string, payload: Record<string, unknown>) =>
     unwrap<Loan>(client.put(`/loans/${encodeURIComponent(id)}`, payload)),
+  returnLoanItems: (
+    id: string,
+    payload: { bookCodes: string[]; damagedBooks?: number; autoCreateFine?: boolean },
+  ) =>
+    unwrap<Loan & { returnedBookCodes: string[]; allReturned: boolean }>(
+      client.post(`/loans/${encodeURIComponent(id)}/return-items`, payload),
+    ),
   cancelLoan: (id: string) =>
     unwrap<{ message: string }>(client.delete(`/loans/${encodeURIComponent(id)}`)),
 
@@ -221,6 +253,33 @@ export const api = {
   getAuditLogs: () => unwrap<AuditLogItem[]>(client.get('/audit-logs')),
 
   // Reports
-  getReportSummary: () => unwrap<ReportSummary>(client.get('/reports/summary')),
+  getReportSummary: (params?: { from?: string; to?: string; category?: string }) =>
+    unwrap<ReportSummary>(client.get('/reports/summary', { params })),
   getMonthlyLoans: () => unwrap<MonthlyLoansReport>(client.get('/reports/monthly-loans')),
+
+  // Reader Self-Service Portal
+  getPortalMe: () => unwrap<any>(client.get('/portal/me')),
+  getPortalRecommendations: () => unwrap<any[]>(client.get('/portal/recommendations')),
+  portalRenewLoan: (loanId: string, extraDays?: number) =>
+    unwrap<{ message: string; due: string; renewCount: number }>(
+      client.post(`/portal/loans/${encodeURIComponent(loanId)}/renew`, {
+        extraDays,
+      }),
+    ),
+  portalReserveBook: (bookCode: string, notes?: string) =>
+    unwrap<{ message: string; id: string }>(
+      client.post('/portal/reservations', { bookCode, notes }),
+    ),
+  portalCancelReservation: (id: string) =>
+    unwrap<{ message: string }>(
+      client.delete(`/portal/reservations/${encodeURIComponent(id)}`),
+    ),
+
+  // System Backup & Restore (Admin/IT)
+  getSystemStats: () => unwrap<any>(client.get('/system/stats')),
+  downloadSystemBackup: () => unwrap<any>(client.get('/system/backup')),
+  restoreSystemBackup: (payload: unknown) =>
+    unwrap<{ message: string; restoredCounts: Record<string, number> }>(
+      client.post('/system/restore', payload),
+    ),
 };

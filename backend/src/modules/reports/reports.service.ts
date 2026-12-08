@@ -11,8 +11,27 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async summary() {
+  async summary(filters?: { from?: string; to?: string; category?: string }) {
     const now = new Date();
+    const bookWhere: any = {};
+    if (filters?.category && filters.category !== 'Tất cả') {
+      bookWhere.category = filters.category;
+    }
+
+    const loanDateFilter: any = {};
+    if (filters?.from) loanDateFilter.gte = new Date(filters.from);
+    if (filters?.to) {
+      const end = new Date(filters.to);
+      end.setHours(23, 59, 59, 999);
+      loanDateFilter.lte = end;
+    }
+    const loanWhere: any = Object.keys(loanDateFilter).length
+      ? { loanDate: loanDateFilter }
+      : {};
+    const fineWhere: any = Object.keys(loanDateFilter).length
+      ? { issuedDate: loanDateFilter }
+      : {};
+
     const [
       readers,
       loans,
@@ -27,18 +46,23 @@ export class ReportsService {
       overdueLoanRows,
     ] = await Promise.all([
       this.prisma.reader.count(),
-      this.prisma.loan.count(),
+      this.prisma.loan.count({ where: loanWhere }),
       this.prisma.book.groupBy({
+        where: bookWhere,
         by: ['status'],
         _count: { code: true },
       }),
       this.prisma.fine.groupBy({
+        where: fineWhere,
         by: ['status'],
         _sum: { amount: true },
       }),
-      this.prisma.loan.count({ where: { status: { not: LoanStatus.RETURNED } } }),
+      this.prisma.loan.count({
+        where: { ...loanWhere, status: { not: LoanStatus.RETURNED } },
+      }),
       this.prisma.loan.count({
         where: {
+          ...loanWhere,
           status: { not: LoanStatus.RETURNED },
           dueDate: { lt: now },
         },
@@ -54,12 +78,14 @@ export class ReportsService {
         orderBy: { _count: { code: 'desc' } },
       }),
       this.prisma.loanItem.groupBy({
+        where: Object.keys(loanWhere).length ? { loan: loanWhere } : undefined,
         by: ['bookCode'],
         _count: { id: true },
         orderBy: { _count: { id: 'desc' } },
         take: 5,
       }),
       this.prisma.loan.groupBy({
+        where: loanWhere,
         by: ['readerId'],
         _count: { id: true },
         orderBy: { _count: { id: 'desc' } },
@@ -67,6 +93,7 @@ export class ReportsService {
       }),
       this.prisma.loan.findMany({
         where: {
+          ...loanWhere,
           status: { not: LoanStatus.RETURNED },
           dueDate: { lt: now },
         },

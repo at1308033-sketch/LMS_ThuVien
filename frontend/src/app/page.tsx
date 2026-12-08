@@ -8,7 +8,17 @@ export default function HomePage() {
 
   useEffect(() => {
     const token = localStorage.getItem('lms_token');
-    router.replace(token ? '/dashboard' : '/login');
+    const rawUser = localStorage.getItem('lms_user');
+    if (!token || !rawUser) {
+      router.replace('/login');
+      return;
+    }
+    try {
+      const user = JSON.parse(rawUser);
+      router.replace(user?.role === 'reader' ? '/portal' : '/dashboard');
+    } catch {
+      router.replace('/login');
+    }
   }, [router]);
 
   return null;

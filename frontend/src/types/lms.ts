@@ -3,6 +3,9 @@ export interface AuthUser {
   email: string;
   name: string;
   role: string;
+  readerId?: string;
+  readerCard?: string;
+  readerType?: string;
   accessToken?: string;
 }
 
@@ -87,6 +90,8 @@ export interface LoanBookDetail {
   title: string;
   author: string;
   cover?: string | null;
+  returned?: boolean;
+  returnedAt?: string | null;
 }
 
 export interface Loan {

@@ -2,7 +2,14 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, RotateCcw, Calculator, Search } from 'lucide-react';
+import {
+  ArrowLeft,
+  RotateCcw,
+  Calculator,
+  Search,
+  CheckSquare,
+  Square,
+} from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
 import { StatusBadge } from '@/components/StatusBadge';
 import { useToast } from '@/context/ToastContext';
@@ -14,6 +21,7 @@ export default function ReturnBookPage() {
   const [loans, setLoans] = useState<Loan[]>([]);
   const [q, setQ] = useState('');
   const [selectedLoanId, setSelectedLoanId] = useState('');
+  const [selectedBookCodes, setSelectedBookCodes] = useState<string[]>([]);
   const [damagedBooks, setDamagedBooks] = useState(0);
   const [preview, setPreview] = useState<FineCalculationResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -22,56 +30,16 @@ export default function ReturnBookPage() {
     const all = await api.getLoans();
     const active = all.filter((l) => l.status !== 'Đã trả');
     setLoans(active);
-    if (active.length > 0 && !selectedLoanId) {
+    if (active.length > 0 && !active.some((l) => l.id === selectedLoanId)) {
       setSelectedLoanId(active[0].id);
+    } else if (active.length === 0) {
+      setSelectedLoanId('');
     }
   };
 
   useEffect(() => {
     loadActiveLoans();
   }, []);
-
-  useEffect(() => {
-    if (!selectedLoanId) {
-      setPreview(null);
-      return;
-    }
-    api
-      .previewLoanFine(selectedLoanId, damagedBooks)
-      .then(setPreview)
-      .catch(() => setPreview(null));
-  }, [selectedLoanId, damagedBooks]);
-
-  const handleReturn = async () => {
-    if (!selectedLoanId) return;
-    setSubmitting(true);
-    try {
-      const res = await api.updateLoan(selectedLoanId, {
-        status: 'Đã trả',
-        damagedBooks,
-        autoCreateFine: true,
-      });
-      showToast(
-        res.generatedFine
-          ? `Đã trả sách & tự động lập phiếu phạt ${res.generatedFine.amount.toLocaleString('vi-VN')}đ`
-          : 'Đã xác nhận trả sách thành công!',
-        'success',
-      );
-      if (res.waitingReservationsCount && res.waitingReservationsCount > 0) {
-        showToast(
-          `Có ${res.waitingReservationsCount} phiếu đặt trước đang chờ cuốn sách này! Kiểm tra mục Đặt trước.`,
-          'info',
-        );
-      }
-      setSelectedLoanId('');
-      setDamagedBooks(0);
-      await loadActiveLoans();
-    } catch (err) {
-      showToast(getErrorMessage(err, 'Không thể xử lý trả sách'), 'error');
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const filteredLoans = useMemo(() => {
     const query = q.trim().toLowerCase();
@@ -87,10 +55,88 @@ export default function ReturnBookPage() {
 
   const selectedLoan = loans.find((l) => l.id === selectedLoanId);
 
+  const unreturnedItems = useMemo(() => {
+    if (!selectedLoan) return [];
+    if (selectedLoan.bookDetails?.length) {
+      return selectedLoan.bookDetails.filter((b) => !b.returned);
+    }
+    return selectedLoan.books.map((code) => ({
+      code,
+      title: code,
+      author: '',
+      returned: false,
+    }));
+  }, [selectedLoan]);
+
+  useEffect(() => {
+    setSelectedBookCodes(unreturnedItems.map((b) => b.code));
+    setDamagedBooks(0);
+  }, [selectedLoanId, loans]);
+
+  useEffect(() => {
+    if (!selectedLoanId) {
+      setPreview(null);
+      return;
+    }
+    api
+      .previewLoanFine(selectedLoanId, damagedBooks)
+      .then(setPreview)
+      .catch(() => setPreview(null));
+  }, [selectedLoanId, damagedBooks]);
+
+  const toggleBookCode = (code: string) => {
+    setSelectedBookCodes((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code],
+    );
+  };
+
+  const handleReturn = async () => {
+    if (!selectedLoanId || selectedBookCodes.length === 0) {
+      showToast('Vui lòng chọn ít nhất 1 cuốn sách cần trả', 'warning');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const isPartial = selectedBookCodes.length < unreturnedItems.length;
+      const res = isPartial
+        ? await api.returnLoanItems(selectedLoanId, {
+            bookCodes: selectedBookCodes,
+            damagedBooks,
+            autoCreateFine: true,
+          })
+        : await api.updateLoan(selectedLoanId, {
+            status: 'Đã trả',
+            damagedBooks,
+            autoCreateFine: true,
+          });
+
+      showToast(
+        res.generatedFine
+          ? `Đã trả ${selectedBookCodes.length} cuốn & lập phiếu phạt ${res.generatedFine.amount.toLocaleString('vi-VN')}đ`
+          : isPartial
+            ? `Đã trả từng phần ${selectedBookCodes.length} cuốn sách thành công!`
+            : 'Đã xác nhận trả toàn bộ phiếu mượn thành công!',
+        'success',
+      );
+      if (res.waitingReservationsCount && res.waitingReservationsCount > 0) {
+        showToast(
+          `Có ${res.waitingReservationsCount} phiếu đặt trước đang chờ cuốn sách vừa trả! Kiểm tra mục Đặt trước.`,
+          'info',
+        );
+      }
+      setDamagedBooks(0);
+      await loadActiveLoans();
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Không thể xử lý trả sách'), 'error');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <AppShell
       title="Trả sách & Tính phạt tự động"
-      subtitle="Áp dụng Strategy Pattern tự động tính phí trễ hạn theo hạng độc giả và tình trạng sách"
+      subtitle="Hỗ trợ trả từng cuốn sách riêng lẻ (UC-05) và tự động tính phí trễ hạn/hư hỏng qua Strategy Pattern"
       actions={
         <Link href="/loans" className="btn-secondary">
           <ArrowLeft className="w-4 h-4" /> Danh sách phiếu
@@ -109,7 +155,7 @@ export default function ReturnBookPage() {
                 type="text"
                 value={q}
                 onChange={(e) => setQ(e.target.value)}
-                placeholder="Quét/nhập mã phiếu, độc giả, mã sách..."
+                placeholder="Tìm mã phiếu, tên độc giả, mã sách..."
                 className="input-field pl-11 py-2 text-xs"
               />
             </div>
@@ -156,24 +202,61 @@ export default function ReturnBookPage() {
           <div className="flex items-center gap-2">
             <Calculator className="w-5 h-5 text-blue-600" />
             <h3 className="text-base font-bold text-slate-900">
-              Dự tính tiền phạt (Strategy Pattern)
+              Chọn sách trả & Dự tính phạt
             </h3>
           </div>
 
           {!selectedLoan ? (
             <p className="text-sm text-slate-400">
-              Chọn một phiếu mượn bên trái để kiểm tra.
+              Chọn một phiếu mượn bên trái để xử lý trả sách.
             </p>
           ) : (
             <>
+              {/* Individual Book Return Selector (UC-05 / 5.6.6) */}
+              <div className="space-y-2">
+                <p className="text-xs font-semibold text-slate-700">
+                  Sách chưa trả ({selectedBookCodes.length}/{unreturnedItems.length}{' '}
+                  cuốn được chọn):
+                </p>
+                <div className="space-y-1.5">
+                  {unreturnedItems.map((item) => {
+                    const checked = selectedBookCodes.includes(item.code);
+                    return (
+                      <button
+                        key={item.code}
+                        type="button"
+                        onClick={() => toggleBookCode(item.code)}
+                        className={`w-full text-left p-2.5 rounded-xl border text-xs flex items-center gap-2.5 transition ${
+                          checked
+                            ? 'border-blue-400 bg-blue-50/60'
+                            : 'border-slate-200 hover:bg-slate-50'
+                        }`}
+                      >
+                        {checked ? (
+                          <CheckSquare className="w-4 h-4 text-blue-600 shrink-0" />
+                        ) : (
+                          <Square className="w-4 h-4 text-slate-400 shrink-0" />
+                        )}
+                        <div className="min-w-0">
+                          <span className="font-mono font-bold text-slate-700">
+                            {item.code}
+                          </span>{' '}
+                          <span className="text-slate-900">{item.title}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Số sách bị hư hỏng (50.000đ/cuốn)
+                  Số sách bị hư hỏng trong đợt trả này (50.000đ/cuốn)
                 </label>
                 <input
                   type="number"
                   min={0}
-                  max={selectedLoan.books.length}
+                  max={selectedBookCodes.length}
                   value={damagedBooks}
                   onChange={(e) => setDamagedBooks(Number(e.target.value) || 0)}
                   className="input-field"
@@ -195,7 +278,7 @@ export default function ReturnBookPage() {
                     </span>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Số ngày bị tính phạt:</span>
+                    <span className="text-slate-500">Số ngày tính phạt:</span>
                     <span className="font-semibold">{preview.billableDays} ngày</span>
                   </div>
                   <div className="flex justify-between">
@@ -205,7 +288,7 @@ export default function ReturnBookPage() {
                     </span>
                   </div>
                   <div className="pt-2 border-t border-slate-200 flex justify-between items-center">
-                    <span className="font-bold text-slate-900">Tổng tiền phạt:</span>
+                    <span className="font-bold text-slate-900">Dự tính phạt:</span>
                     <span
                       className={`text-lg font-bold ${
                         preview.amount > 0 ? 'text-rose-600' : 'text-emerald-600'
@@ -220,12 +303,16 @@ export default function ReturnBookPage() {
 
               <button
                 type="button"
-                disabled={submitting}
+                disabled={submitting || selectedBookCodes.length === 0}
                 onClick={handleReturn}
                 className="btn-primary w-full py-3"
               >
                 <RotateCcw className="w-4 h-4" />
-                {submitting ? 'Đang xử lý...' : 'Xác nhận trả sách'}
+                {submitting
+                  ? 'Đang xử lý...'
+                  : selectedBookCodes.length < unreturnedItems.length
+                    ? `Trả ${selectedBookCodes.length} cuốn đã chọn`
+                    : 'Xác nhận trả toàn bộ phiếu'}
               </button>
             </>
           )}

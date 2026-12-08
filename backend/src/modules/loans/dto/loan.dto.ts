@@ -73,3 +73,22 @@ export class UpdateLoanDto {
   @IsBoolean()
   autoCreateFine?: boolean;
 }
+
+export class ReturnLoanItemsDto {
+  @ApiProperty({ example: ['BK-3460'] })
+  @IsArray()
+  @ArrayMinSize(1, { message: 'Vui lòng chọn ít nhất 1 cuốn sách cần trả' })
+  @IsString({ each: true })
+  bookCodes: string[];
+
+  @ApiPropertyOptional({ default: 0 })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  damagedBooks?: number;
+
+  @ApiPropertyOptional({ default: true })
+  @IsOptional()
+  @IsBoolean()
+  autoCreateFine?: boolean;
+}

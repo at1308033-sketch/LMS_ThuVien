@@ -29,7 +29,7 @@ import {
   NotificationEventPayload,
 } from '../../core/events/domain-events';
 import { AuthenticatedUser } from '../auth/decorators/current-user.decorator';
-import { CreateLoanDto, UpdateLoanDto } from './dto/loan.dto';
+import { ReturnLoanItemsDto, CreateLoanDto, UpdateLoanDto } from './dto/loan.dto';
 
 @Injectable()
 export class LoansService {
@@ -81,6 +81,8 @@ export class LoansService {
         title: item.book?.title ?? item.bookCode,
         author: item.book?.author ?? '',
         cover: item.book?.cover ?? null,
+        returned: Boolean(item.returnedAt),
+        returnedAt: item.returnedAt ? item.returnedAt.toISOString() : null,
       })),
       createdAt: loan.createdAt,
     };
@@ -458,6 +460,128 @@ export class LoansService {
 
     return {
       ...this.serialize(updatedLoan),
+      generatedFine,
+      waitingReservationsCount: waitingReservations.length,
+    };
+  }
+
+  /**
+   * UC-05 / Section 5.6.6: Partial item-by-item book return within a multi-book loan.
+   */
+  async returnItems(
+    id: string,
+    dto: ReturnLoanItemsDto,
+    actor?: AuthenticatedUser,
+  ) {
+    const existing = await this.prisma.loan.findUnique({
+      where: { id },
+      include: { reader: true, items: { include: { book: true } } },
+    });
+    if (!existing) {
+      throw new NotFoundException(`Không tìm thấy phiếu mượn ${id}`);
+    }
+    this.loanStateFactory.getState(existing.status).assertCanReturn();
+
+    const unreturnedCodes = new Set(
+      existing.items.filter((i) => !i.returnedAt).map((i) => i.bookCode),
+    );
+    const targetCodes = [...new Set(dto.bookCodes)].filter((c) =>
+      unreturnedCodes.has(c),
+    );
+    if (targetCodes.length === 0) {
+      throw new BadRequestException(
+        'Các cuốn sách được chọn đã được trả trước đó hoặc không thuộc phiếu này.',
+      );
+    }
+
+    const now = new Date();
+    const allReturnedAfter = targetCodes.length === unreturnedCodes.size;
+    let generatedFine: any = null;
+    let waitingReservations: any[] = [];
+
+    const updatedLoan = await this.prisma.$transaction(async (tx) => {
+      await tx.loanItem.updateMany({
+        where: { loanId: id, bookCode: { in: targetCodes } },
+        data: { returnedAt: now },
+      });
+      await tx.book.updateMany({
+        where: { code: { in: targetCodes } },
+        data: { status: BookStatus.AVAILABLE },
+      });
+
+      waitingReservations = await tx.reservation.findMany({
+        where: {
+          bookCode: { in: targetCodes },
+          status: ReservationStatus.PENDING,
+        },
+        include: { book: true },
+      });
+
+      if (dto.autoCreateFine !== false) {
+        const overdueDays = Math.max(
+          0,
+          Math.floor(
+            (now.getTime() - new Date(existing.dueDate).getTime()) / 86400000,
+          ),
+        );
+        const strategy = this.fineStrategyFactory.getStrategy(
+          existing.reader.type,
+        );
+        const calc = strategy.calculate({
+          overdueDays,
+          bookCount: targetCodes.length,
+          damagedBooks: dto.damagedBooks ?? 0,
+        });
+        if (calc.amount > 0) {
+          generatedFine = await tx.fine.create({
+            data: {
+              id: this.idFactory.createId('FN'),
+              loanId: id,
+              readerId: existing.readerId,
+              amount: calc.amount,
+              reason: `${calc.reason} (Sách: ${targetCodes.join(', ')})`,
+              status: FineStatus.UNPAID,
+              issuedDate: now,
+            },
+          });
+        }
+      }
+
+      return tx.loan.update({
+        where: { id },
+        data: allReturnedAfter
+          ? { status: LoanStatus.RETURNED, returnDate: now }
+          : {},
+        include: { reader: true, items: { include: { book: true } } },
+      });
+    });
+
+    this.eventEmitter.emit(
+      DomainEvents.AUDIT_RECORDED,
+      new AuditEventPayload(
+        allReturnedAfter ? 'Trả sách (hoàn tất phiếu)' : 'Trả sách từng phần',
+        `Phiếu ${id} - Đã trả: ${targetCodes.join(', ')}${generatedFine ? ` (Phạt ${generatedFine.amount.toLocaleString('vi-VN')}đ)` : ''}`,
+        actor?.name ?? 'System',
+        actor?.email,
+        actor?.id,
+      ),
+    );
+
+    for (const res of waitingReservations) {
+      this.eventEmitter.emit(
+        DomainEvents.NOTIFICATION_CREATED,
+        new NotificationEventPayload(
+          `Sách đặt trước ${res.bookCode} đã có sẵn`,
+          `Cuốn "${res.book?.title ?? res.bookCode}" vừa được trả. Vui lòng thông báo cho ${res.readerName} (${res.email}).`,
+          NotificationType.INFO,
+        ),
+      );
+    }
+
+    return {
+      ...this.serialize(updatedLoan),
+      returnedBookCodes: targetCodes,
+      allReturned: allReturnedAfter,
       generatedFine,
       waitingReservationsCount: waitingReservations.length,
     };

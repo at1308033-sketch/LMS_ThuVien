@@ -5,6 +5,9 @@ export interface AuthenticatedUser {
   email: string;
   name: string;
   role: string;
+  roleEnum?: string;
+  readerId?: string;
+  readerCard?: string;
 }
 
 export const CurrentUser = createParamDecorator(

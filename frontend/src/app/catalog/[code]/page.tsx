@@ -27,15 +27,21 @@ export default function CatalogDetailPage() {
   const { showToast } = useToast();
   const code = decodeURIComponent(params.code);
   const [book, setBook] = useState<Book | null>(null);
+  const [relatedBooks, setRelatedBooks] = useState<Book[]>([]);
   const [loading, setLoading] = useState(true);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
 
   const loadBook = () => {
     setLoading(true);
-    api
-      .getBookByCode(code)
-      .then(setBook)
+    Promise.all([
+      api.getBookByCode(code),
+      api.getRelatedBooks(code).catch(() => []),
+    ])
+      .then(([b, rel]) => {
+        setBook(b);
+        setRelatedBooks(rel);
+      })
       .catch((err) => showToast(getErrorMessage(err, 'Không tìm thấy sách'), 'error'))
       .finally(() => setLoading(false));
   };
@@ -264,6 +270,47 @@ export default function CatalogDetailPage() {
               )}
             </div>
           </div>
+
+          {/* RQ-12: Related Books Recommendations */}
+          {relatedBooks.length > 0 && (
+            <div className="card-surface p-6 space-y-4">
+              <h3 className="text-base font-bold text-slate-900">
+                Tài liệu liên quan gợi ý (cùng thể loại / tác giả — RQ-12)
+              </h3>
+              <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {relatedBooks.map((rb) => (
+                  <Link
+                    key={rb.code}
+                    href={`/catalog/${encodeURIComponent(rb.code)}`}
+                    className="p-3.5 rounded-xl border border-slate-200 hover:border-blue-300 transition flex gap-3"
+                  >
+                    <div className="w-12 h-16 rounded-lg bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                      {rb.cover ? (
+                        <img
+                          src={rb.cover}
+                          alt={rb.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <BookOpen className="w-4 h-4 text-slate-300" />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="font-mono text-[11px] text-slate-500">
+                        {rb.code}
+                      </p>
+                      <p className="text-xs font-bold text-slate-900 line-clamp-2">
+                        {rb.title}
+                      </p>
+                      <div className="mt-1.5">
+                        <StatusBadge status={rb.status} />
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
       <ConfirmModal

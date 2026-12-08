@@ -14,6 +14,8 @@ import { NotificationsModule } from './modules/notifications/notifications.modul
 import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { UsersModule } from './modules/users/users.module';
+import { PortalModule } from './modules/portal/portal.module';
+import { SystemBackupModule } from './modules/system/system-backup.module';
 
 @Controller()
 class RootController {
@@ -57,6 +59,8 @@ class HealthController {
     AuditLogsModule,
     ReportsModule,
     UsersModule,
+    PortalModule,
+    SystemBackupModule,
   ],
   controllers: [RootController, HealthController],
 })
