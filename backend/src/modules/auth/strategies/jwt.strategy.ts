@@ -51,17 +51,14 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         name: payload.name,
         role: payload.role,
         roleEnum: payload.roleEnum,
-        ...(payload.readerId ? { readerId: payload.readerId } : {}),
-        ...(payload.readerCard ? { readerCard: payload.readerCard } : {}),
       };
     }
 
     const user = await this.prisma.user.findUnique({
       where: { id: payload.sub },
-      include: { reader: true },
     });
-    if (!user || !user.isActive) {
-      throw new UnauthorizedException('Phiên đăng nhập không hợp lệ hoặc tài khoản đã bị khóa');
+    if (!user) {
+      throw new UnauthorizedException('Phiên đăng nhập không hợp lệ');
     }
     return {
       id: user.id,
@@ -69,7 +66,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       name: user.name,
       role: UserRoleMapper.toLabel(user.role),
       roleEnum: user.role,
-      ...(user.reader ? { readerId: user.reader.id, readerCard: user.reader.card } : {}),
     };
   }
 }

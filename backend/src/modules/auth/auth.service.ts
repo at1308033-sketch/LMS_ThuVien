@@ -1,6 +1,5 @@
 import {
   BadRequestException,
-  ConflictException,
   ForbiddenException,
   HttpException,
   HttpStatus,
@@ -10,20 +9,13 @@ import {
 } from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import {
-  NotificationType,
-  ReaderStatus,
-  ReaderType,
-  UserRole,
-} from '@prisma/client';
+import { NotificationType, ReaderStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { PrismaService } from '../../prisma/prisma.service';
 import {
   AuditEventPayload,
   DomainEvents,
-  NotificationEventPayload,
 } from '../../core/events/domain-events';
-import { DomainIdFactory } from '../../core/factories/domain-id.factory';
 import {
   ReaderTypeMapper,
   UserRoleMapper,
@@ -34,7 +26,6 @@ import {
   ForgotPasswordDto,
   LoginDto,
   ReaderLoginDto,
-  RegisterStudentDto,
   ResetPasswordDto,
   UpdateProfileDto,
 } from './dto/auth.dto';
@@ -60,7 +51,6 @@ export class AuthService {
     private readonly jwtService: JwtService,
     private readonly eventEmitter: EventEmitter2,
     private readonly notificationDispatcher?: NotificationDispatcherService,
-    private readonly idFactory?: DomainIdFactory,
   ) {}
 
   async login(dto: LoginDto) {
@@ -77,8 +67,7 @@ export class AuthService {
     }
 
     const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.trim() },
-      include: { reader: true },
+      where: { email: dto.email },
     });
 
     if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
@@ -99,16 +88,6 @@ export class AuthService {
       );
     }
 
-    if (
-      user.isActive === false ||
-      (user.role === UserRole.STUDENT &&
-        user.reader?.status === ReaderStatus.LOCKED)
-    ) {
-      throw new ForbiddenException(
-        'Tài khoản của bạn hiện đang bị khóa. Vui lòng liên hệ quản trị viên hoặc thủ thư.',
-      );
-    }
-
     this.failedAttempts.delete(emailKey);
 
     const role = UserRoleMapper.toLabel(user.role);
@@ -118,16 +97,13 @@ export class AuthService {
       name: user.name,
       role,
       roleEnum: user.role,
-      ...(user.reader
-        ? { readerId: user.reader.id, readerCard: user.reader.card }
-        : {}),
     });
 
     this.eventEmitter.emit(
       DomainEvents.AUDIT_RECORDED,
       new AuditEventPayload(
         'Đăng nhập',
-        `Tài khoản: ${user.email} (${role})`,
+        `Tài khoản: ${user.email}`,
         user.name,
         user.email,
         user.id,
@@ -140,124 +116,6 @@ export class AuthService {
       email: user.email,
       name: user.name,
       role,
-      ...(user.reader
-        ? {
-            readerId: user.reader.id,
-            readerCard: user.reader.card,
-            studentCode: user.reader.studentCode,
-            faculty: user.reader.faculty,
-            readerType: ReaderTypeMapper.toLabel(user.reader.type),
-          }
-        : {}),
-    };
-  }
-
-  /**
-   * Self-Registration for University Students:
-   * Atomically creates (or links) a STUDENT Reader card + User account with password & returns JWT.
-   */
-  async registerStudent(dto: RegisterStudentDto) {
-    const email = dto.email.trim().toLowerCase();
-    const existingUser = await this.prisma.user.findUnique({
-      where: { email },
-    });
-    if (existingUser) {
-      throw new ConflictException(
-        `Email ${email} đã được đăng ký tài khoản trong hệ thống.`,
-      );
-    }
-
-    const idGen = this.idFactory ?? new DomainIdFactory();
-    const passwordHash = await bcrypt.hash(dto.password, 10);
-
-    const { user, reader } = await this.prisma.$transaction(async (tx) => {
-      let linkedReader = await tx.reader.findFirst({
-        where: { email: { equals: email, mode: 'insensitive' } },
-      });
-
-      if (linkedReader) {
-        linkedReader = await tx.reader.update({
-          where: { id: linkedReader.id },
-          data: {
-            name: dto.name.trim(),
-            phone: dto.phone.trim(),
-            type: ReaderType.STUDENT,
-            ...(dto.studentCode?.trim()
-              ? { studentCode: dto.studentCode.trim() }
-              : {}),
-            ...(dto.faculty?.trim() ? { faculty: dto.faculty.trim() } : {}),
-          },
-        });
-      } else {
-        linkedReader = await tx.reader.create({
-          data: {
-            id: idGen.createId('RD'),
-            name: dto.name.trim(),
-            card: idGen.createLibraryCardNumber(),
-            studentCode: dto.studentCode?.trim() || null,
-            faculty: dto.faculty?.trim() || null,
-            phone: dto.phone.trim(),
-            email,
-            type: ReaderType.STUDENT,
-            status: ReaderStatus.ACTIVE,
-          },
-        });
-      }
-
-      const createdUser = await tx.user.create({
-        data: {
-          name: dto.name.trim(),
-          email,
-          passwordHash,
-          role: UserRole.STUDENT,
-          isActive: true,
-          readerId: linkedReader.id,
-        },
-      });
-
-      return { user: createdUser, reader: linkedReader };
-    });
-
-    const accessToken = await this.jwtService.signAsync({
-      sub: user.id,
-      email: user.email,
-      name: user.name,
-      role: 'student',
-      roleEnum: UserRole.STUDENT,
-      readerId: reader.id,
-      readerCard: reader.card,
-    });
-
-    this.eventEmitter.emit(
-      DomainEvents.AUDIT_RECORDED,
-      new AuditEventPayload(
-        'Sinh viên đăng ký tài khoản',
-        `${user.name} (${user.email}) - Thẻ: ${reader.card}${reader.studentCode ? ` - MSSV: ${reader.studentCode}` : ''}`,
-        user.name,
-        user.email,
-        user.id,
-      ),
-    );
-    this.eventEmitter.emit(
-      DomainEvents.NOTIFICATION_CREATED,
-      new NotificationEventPayload(
-        'Sinh viên mới đăng ký tài khoản',
-        `${user.name} (${reader.studentCode || reader.card}) vừa đăng ký tài khoản Cổng Sinh Viên.`,
-        NotificationType.INFO,
-      ),
-    );
-
-    return {
-      accessToken,
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: 'student',
-      readerId: reader.id,
-      readerCard: reader.card,
-      studentCode: reader.studentCode,
-      faculty: reader.faculty,
-      readerType: ReaderTypeMapper.toLabel(reader.type),
     };
   }
 
@@ -450,7 +308,6 @@ export class AuthService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: currentUser.id },
-      include: { reader: true },
     });
     if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
     return {
@@ -458,15 +315,6 @@ export class AuthService {
       email: user.email,
       name: user.name,
       role: UserRoleMapper.toLabel(user.role),
-      ...(user.reader
-        ? {
-            readerId: user.reader.id,
-            readerCard: user.reader.card,
-            studentCode: user.reader.studentCode,
-            faculty: user.reader.faculty,
-            readerType: ReaderTypeMapper.toLabel(user.reader.type),
-          }
-        : {}),
     };
   }
 
@@ -526,30 +374,15 @@ export class AuthService {
     }
     const user = await this.prisma.user.findUnique({
       where: { id: currentUser.id },
-      include: { reader: true },
     });
     if (!user) throw new NotFoundException('Không tìm thấy người dùng');
 
-    const nextRole =
-      user.role === UserRole.ADMIN && dto.role
-        ? UserRoleMapper.fromInput(dto.role)
-        : user.role;
-
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const u = await tx.user.update({
-        where: { id: user.id },
-        data: {
-          name: dto.name,
-          role: nextRole,
-        },
-      });
-      if (user.readerId) {
-        await tx.reader.update({
-          where: { id: user.readerId },
-          data: { name: dto.name },
-        });
-      }
-      return u;
+    const updated = await this.prisma.user.update({
+      where: { id: user.id },
+      data: {
+        name: dto.name,
+        role: dto.role ? UserRoleMapper.fromInput(dto.role) : user.role,
+      },
     });
 
     this.eventEmitter.emit(

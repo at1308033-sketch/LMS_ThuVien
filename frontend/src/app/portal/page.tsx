@@ -11,8 +11,6 @@ import {
   LogOut,
   CreditCard,
   XCircle,
-  KeyRound,
-  GraduationCap,
 } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
@@ -33,19 +31,14 @@ export default function ReaderPortalPage() {
   const [category, setCategory] = useState('Tất cả');
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [pwModalOpen, setPwModalOpen] = useState(false);
-  const [pwForm, setPwForm] = useState({ current: '', newPass: '' });
-  const [savingPw, setSavingPw] = useState(false);
-
-  const isPortalUser = user?.role === 'reader' || user?.role === 'student';
 
   useEffect(() => {
     if (!authLoading && !user) {
       router.replace('/login');
-    } else if (!authLoading && user && !isPortalUser) {
+    } else if (!authLoading && user && user.role !== 'reader') {
       router.replace('/dashboard');
     }
-  }, [authLoading, user, isPortalUser, router]);
+  }, [authLoading, user, router]);
 
   const loadAll = async () => {
     setLoading(true);
@@ -69,10 +62,10 @@ export default function ReaderPortalPage() {
   };
 
   useEffect(() => {
-    if (isPortalUser) {
+    if (user?.role === 'reader') {
       loadAll();
     }
-  }, [user, isPortalUser, category]);
+  }, [user, category]);
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -123,26 +116,7 @@ export default function ReaderPortalPage() {
     }
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (pwForm.newPass.length < 6) {
-      showToast('Mật khẩu mới tối thiểu 6 ký tự', 'error');
-      return;
-    }
-    setSavingPw(true);
-    try {
-      const res = await api.changePassword(pwForm.current, pwForm.newPass);
-      showToast(res.message, 'success');
-      setPwModalOpen(false);
-      setPwForm({ current: '', newPass: '' });
-    } catch (err) {
-      showToast(getErrorMessage(err), 'error');
-    } finally {
-      setSavingPw(false);
-    }
-  };
-
-  if (authLoading || !user || !isPortalUser) {
+  if (authLoading || !user || user.role !== 'reader') {
     return (
       <div className="min-h-screen flex items-center justify-center bg-slate-50">
         <div className="w-10 h-10 rounded-full border-4 border-blue-600 border-t-transparent animate-spin" />
@@ -160,31 +134,20 @@ export default function ReaderPortalPage() {
           </div>
           <div>
             <h1 className="font-bold text-sm sm:text-base">
-              Cổng Sinh Viên & Độc Giả — LMS Thư Viện
+              Cổng Độc Giả — LMS Thư Viện
             </h1>
             <p className="text-[11px] text-slate-400 hidden sm:block">
-              Tra cứu trực tuyến • Đặt trước • Tự gia hạn • Gợi ý học liệu thông minh
+              Tra cứu trực tuyến • Đặt trước • Tự gia hạn • Gợi ý sách thông minh
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           <div className="text-right hidden sm:block">
             <p className="text-xs font-bold">{user.name}</p>
             <p className="text-[11px] text-slate-400">
-              {user.readerCard}
-              {user.studentCode ? ` • MSSV ${user.studentCode}` : ''} •{' '}
-              {user.readerType || 'Sinh viên'}
+              {user.readerCard} • {user.readerType}
             </p>
           </div>
-          {user.role === 'student' && (
-            <button
-              type="button"
-              onClick={() => setPwModalOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-xs font-semibold transition"
-            >
-              <KeyRound className="w-3.5 h-3.5" /> Đổi mật khẩu
-            </button>
-          )}
           <button
             type="button"
             onClick={logout}
@@ -194,55 +157,6 @@ export default function ReaderPortalPage() {
           </button>
         </div>
       </header>
-
-      {pwModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="card-surface w-full max-w-sm p-6 space-y-4">
-            <h3 className="text-base font-bold text-slate-900">
-              Đổi mật khẩu tài khoản Sinh viên
-            </h3>
-            <form onSubmit={handleChangePassword} className="space-y-3">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Mật khẩu hiện tại
-                </label>
-                <input
-                  type="password"
-                  required
-                  value={pwForm.current}
-                  onChange={(e) => setPwForm({ ...pwForm, current: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Mật khẩu mới (≥ 6 ký tự)
-                </label>
-                <input
-                  type="password"
-                  required
-                  minLength={6}
-                  value={pwForm.newPass}
-                  onChange={(e) => setPwForm({ ...pwForm, newPass: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setPwModalOpen(false)}
-                  className="btn-secondary"
-                >
-                  Hủy
-                </button>
-                <button type="submit" disabled={savingPw} className="btn-primary">
-                  {savingPw ? 'Đang lưu...' : 'Cập nhật'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
 
       <main className="w-full px-4 sm:px-6 lg:px-8 py-6 space-y-6">
         {/* Reader Info & Quota Banner */}
@@ -258,13 +172,7 @@ export default function ReaderPortalPage() {
                 </p>
                 <p className="text-xs text-slate-500 flex items-center gap-1">
                   <CreditCard className="w-3.5 h-3.5" /> {overview.reader.card}
-                  {overview.reader.studentCode ? ` • ${overview.reader.studentCode}` : ''}
                 </p>
-                {overview.reader.faculty && (
-                  <p className="text-[11px] text-blue-600 flex items-center gap-1 mt-0.5">
-                    <GraduationCap className="w-3 h-3" /> {overview.reader.faculty}
-                  </p>
-                )}
               </div>
             </div>
             <div className="p-3.5 rounded-xl bg-slate-50">

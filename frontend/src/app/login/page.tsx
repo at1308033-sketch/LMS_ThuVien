@@ -86,7 +86,7 @@ export default function LoginPage() {
           <div className="space-y-1.5">
             <h2 className="text-2xl font-bold text-slate-900">Đăng nhập hệ thống</h2>
             <p className="text-sm text-slate-500">
-              Đăng nhập tài khoản (Admin / Thủ thư / Sinh viên) hoặc tra cứu nhanh bằng số thẻ
+              Chọn cổng đăng nhập dành cho Nhân sự hoặc Độc giả thư viện
             </p>
           </div>
 
@@ -101,7 +101,7 @@ export default function LoginPage() {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Tài khoản (Email + Mật khẩu)
+              Nhân viên / Admin
             </button>
             <button
               type="button"
@@ -112,7 +112,7 @@ export default function LoginPage() {
                   : 'text-slate-600 hover:text-slate-900'
               }`}
             >
-              Tra cứu nhanh bằng Thẻ
+              Cổng Độc Giả
             </button>
           </div>
 
@@ -207,28 +207,18 @@ export default function LoginPage() {
               {submitting
                 ? 'Đang xác thực...'
                 : mode === 'staff'
-                  ? 'Đăng nhập hệ thống'
-                  : 'Vào Cổng Sinh Viên / Độc Giả'}
+                  ? 'Đăng nhập Quản trị'
+                  : 'Vào Cổng Độc Giả'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
-
-          <div className="text-center text-xs text-slate-500">
-            Sinh viên chưa có tài khoản?{' '}
-            <Link
-              href="/register"
-              className="font-semibold text-blue-600 hover:underline"
-            >
-              Đăng ký tài khoản Sinh viên ngay
-            </Link>
-          </div>
 
           <div className="pt-4 border-t border-slate-100 space-y-2">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
               Tài khoản seed mẫu
             </p>
             {mode === 'staff' ? (
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-2 gap-2">
                 <button
                   type="button"
                   onClick={() => {
@@ -237,7 +227,7 @@ export default function LoginPage() {
                   }}
                   className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition"
                 >
-                  <p className="text-xs font-bold text-slate-800">Admin</p>
+                  <p className="text-xs font-bold text-slate-800">Admin / IT</p>
                   <p className="text-[11px] text-slate-500 truncate">
                     admin@library.vn
                   </p>
@@ -253,19 +243,6 @@ export default function LoginPage() {
                   <p className="text-xs font-bold text-slate-800">Thủ thư</p>
                   <p className="text-[11px] text-slate-500 truncate">
                     librarian@library.vn
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('bac@gmail.com');
-                    setPassword('123456');
-                  }}
-                  className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 hover:bg-emerald-50/50 transition"
-                >
-                  <p className="text-xs font-bold text-emerald-700">Sinh viên</p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    bac@gmail.com
                   </p>
                 </button>
               </div>

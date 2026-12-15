@@ -6,7 +6,6 @@ import {
   ForgotPasswordDto,
   LoginDto,
   ReaderLoginDto,
-  RegisterStudentDto,
   ResetPasswordDto,
   UpdateProfileDto,
 } from './dto/auth.dto';
@@ -24,11 +23,6 @@ export class AuthController {
   @Post('login')
   login(@Body() dto: LoginDto) {
     return this.authService.login(dto);
-  }
-
-  @Post('register')
-  register(@Body() dto: RegisterStudentDto) {
-    return this.authService.registerStudent(dto);
   }
 
   @Post('reader-login')

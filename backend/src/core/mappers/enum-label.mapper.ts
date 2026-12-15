@@ -159,21 +159,11 @@ export const NotificationTypeMapper = {
 
 export const UserRoleMapper = {
   toLabel(role: UserRole): string {
-    switch (role) {
-      case UserRole.ADMIN:
-        return 'admin';
-      case UserRole.STUDENT:
-        return 'student';
-      default:
-        return 'librarian';
-    }
+    return role === UserRole.ADMIN ? 'admin' : 'librarian';
   },
   fromInput(input?: string): UserRole {
-    const norm = (input || '').trim().toUpperCase();
-    if (norm === 'ADMIN' || norm === 'QUẢN TRỊ VIÊN') return UserRole.ADMIN;
-    if (norm === 'STUDENT' || norm === 'SINH VIÊN' || norm === 'SINH VIEN') {
-      return UserRole.STUDENT;
-    }
-    return UserRole.LIBRARIAN;
+    return (input || '').trim().toUpperCase() === 'ADMIN'
+      ? UserRole.ADMIN
+      : UserRole.LIBRARIAN;
   },
 };

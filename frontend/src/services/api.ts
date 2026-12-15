@@ -82,21 +82,6 @@ export const api = {
     }
     return data;
   },
-  registerStudent: async (payload: {
-    name: string;
-    email: string;
-    password: string;
-    phone: string;
-    studentCode?: string;
-    faculty?: string;
-  }): Promise<AuthUser> => {
-    const data = await unwrap<AuthUser>(client.post('/auth/register', payload));
-    if (typeof window !== 'undefined' && data.accessToken) {
-      localStorage.setItem('lms_token', data.accessToken);
-      localStorage.setItem('lms_user', JSON.stringify(data));
-    }
-    return data;
-  },
   readerLogin: async (email: string, card: string): Promise<AuthUser> => {
     const data = await unwrap<AuthUser>(
       client.post('/auth/reader-login', { email, card }),
@@ -226,14 +211,11 @@ export const api = {
     ),
 
   // Users (Admin RBAC)
-  getUsers: (params?: { role?: string; q?: string }) =>
-    unwrap<StaffUser[]>(client.get('/users', { params })),
+  getUsers: () => unwrap<StaffUser[]>(client.get('/users')),
   createUser: (payload: Record<string, unknown>) =>
     unwrap<StaffUser>(client.post('/users', payload)),
   updateUser: (id: number, payload: Record<string, unknown>) =>
     unwrap<StaffUser>(client.put(`/users/${id}`, payload)),
-  toggleUserStatus: (id: number) =>
-    unwrap<StaffUser>(client.patch(`/users/${id}/toggle-status`)),
   deleteUser: (id: number) =>
     unwrap<{ message: string }>(client.delete(`/users/${id}`)),
 
