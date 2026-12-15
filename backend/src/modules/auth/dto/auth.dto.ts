@@ -12,6 +12,37 @@ export class LoginDto {
   password: string;
 }
 
+export class RegisterStudentDto {
+  @ApiProperty({ example: 'Nguyễn Văn Minh' })
+  @IsString()
+  @MinLength(2, { message: 'Họ tên tối thiểu 2 ký tự' })
+  name: string;
+
+  @ApiProperty({ example: 'minh.sv@hcmute.edu.vn' })
+  @IsEmail({}, { message: 'Email sinh viên không hợp lệ' })
+  email: string;
+
+  @ApiProperty({ example: '123456' })
+  @IsString()
+  @MinLength(6, { message: 'Mật khẩu tối thiểu 6 ký tự' })
+  password: string;
+
+  @ApiProperty({ example: '0909123456' })
+  @IsString()
+  @MinLength(8, { message: 'Số điện thoại không hợp lệ' })
+  phone: string;
+
+  @ApiPropertyOptional({ example: '22110447', description: 'Mã số sinh viên (MSSV)' })
+  @IsOptional()
+  @IsString()
+  studentCode?: string;
+
+  @ApiPropertyOptional({ example: 'Công nghệ Thông tin', description: 'Khoa / Ngành học' })
+  @IsOptional()
+  @IsString()
+  faculty?: string;
+}
+
 export class ReaderLoginDto {
   @ApiProperty({ example: 'bac@gmail.com' })
   @IsEmail({}, { message: 'Email độc giả không hợp lệ' })

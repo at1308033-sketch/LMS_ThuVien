@@ -5,6 +5,8 @@ export interface AuthUser {
   role: string;
   readerId?: string;
   readerCard?: string;
+  studentCode?: string | null;
+  faculty?: string | null;
   readerType?: string;
   accessToken?: string;
 }
@@ -15,6 +17,12 @@ export interface StaffUser {
   email: string;
   role: string;
   roleEnum?: string;
+  isActive?: boolean;
+  readerId?: string | null;
+  readerCard?: string | null;
+  studentCode?: string | null;
+  faculty?: string | null;
+  phone?: string | null;
   createdLoansCount: number;
   createdAt: string;
 }
@@ -56,6 +64,8 @@ export interface Reader {
   id: string;
   name: string;
   card: string;
+  studentCode?: string | null;
+  faculty?: string | null;
   phone: string;
   email: string;
   type: string;

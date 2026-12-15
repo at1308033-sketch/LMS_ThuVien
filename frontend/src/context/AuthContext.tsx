@@ -9,6 +9,14 @@ interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
   login: (email: string, password: string) => Promise<void>;
+  registerStudent: (payload: {
+    name: string;
+    email: string;
+    password: string;
+    phone: string;
+    studentCode?: string;
+    faculty?: string;
+  }) => Promise<AuthUser>;
   readerLogin: (email: string, card: string) => Promise<void>;
   logout: () => Promise<void>;
   setUser: React.Dispatch<React.SetStateAction<AuthUser | null>>;
@@ -38,7 +46,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const login = async (email: string, password: string) => {
     const loggedIn = await api.login(email, password);
     setUser(loggedIn);
-    router.push('/dashboard');
+    router.push(loggedIn.role === 'student' ? '/portal' : '/dashboard');
+  };
+
+  const registerStudent = async (payload: {
+    name: string;
+    email: string;
+    password: string;
+    phone: string;
+    studentCode?: string;
+    faculty?: string;
+  }) => {
+    const registered = await api.registerStudent(payload);
+    setUser(registered);
+    router.push('/portal');
+    return registered;
   };
 
   const readerLogin = async (email: string, card: string) => {
@@ -55,7 +77,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, readerLogin, logout, setUser }}
+      value={{ user, loading, login, registerStudent, readerLogin, logout, setUser }}
     >
       {children}
     </AuthContext.Provider>

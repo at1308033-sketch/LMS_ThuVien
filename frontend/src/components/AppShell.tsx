@@ -42,7 +42,7 @@ const mainMenu = [
   { label: 'Thông báo', href: '/notifications', icon: Bell },
   { label: 'Báo cáo', href: '/reports', icon: BarChart3 },
   { label: 'Audit Log', href: '/audit-log', icon: ShieldCheck },
-  { label: 'Nhân sự (Admin)', href: '/users', icon: UserCog, adminOnly: true },
+  { label: 'Người dùng (Admin)', href: '/users', icon: UserCog, adminOnly: true },
   {
     label: 'Sao lưu & Khôi phục',
     href: '/system',
@@ -82,13 +82,16 @@ export function AppShell({
   useEffect(() => {
     if (!loading && !user) {
       router.replace('/login');
-    } else if (!loading && user?.role === 'reader') {
+    } else if (
+      !loading &&
+      (user?.role === 'reader' || user?.role === 'student')
+    ) {
       router.replace('/portal');
     }
   }, [loading, user, router]);
 
   useEffect(() => {
-    if (!user || user.role === 'reader') return;
+    if (!user || user.role === 'reader' || user.role === 'student') return;
     let active = true;
     const refreshUnread = () => {
       api

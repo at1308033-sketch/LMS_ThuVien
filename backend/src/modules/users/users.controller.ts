@@ -5,8 +5,10 @@ import {
   Get,
   Param,
   ParseIntPipe,
+  Patch,
   Post,
   Put,
+  Query,
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
@@ -30,8 +32,8 @@ export class UsersController {
   constructor(private readonly usersService: UsersService) {}
 
   @Get()
-  findAll() {
-    return this.usersService.findAll();
+  findAll(@Query('role') role?: string, @Query('q') q?: string) {
+    return this.usersService.findAll({ role, q });
   }
 
   @Post()
@@ -46,6 +48,14 @@ export class UsersController {
     @CurrentUser() user?: AuthenticatedUser,
   ) {
     return this.usersService.update(id, dto, user);
+  }
+
+  @Patch(':id/toggle-status')
+  toggleStatus(
+    @Param('id', ParseIntPipe) id: number,
+    @CurrentUser() user?: AuthenticatedUser,
+  ) {
+    return this.usersService.toggleStatus(id, user);
   }
 
   @Delete(':id')

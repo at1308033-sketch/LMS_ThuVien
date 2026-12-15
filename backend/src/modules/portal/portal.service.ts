@@ -91,6 +91,8 @@ export class PortalService {
         id: reader.id,
         name: reader.name,
         card: reader.card,
+        studentCode: reader.studentCode ?? null,
+        faculty: reader.faculty ?? null,
         email: reader.email,
         phone: reader.phone,
         type: ReaderTypeMapper.toLabel(reader.type),

@@ -15,6 +15,7 @@ datasource db {
 enum UserRole {
   ADMIN
   LIBRARIAN
+  STUDENT
 }
 
 enum BookStatus {
@@ -70,9 +71,12 @@ model User {
   email        String     @unique
   passwordHash String     @map("password_hash")
   role         UserRole   @default(LIBRARIAN)
+  isActive     Boolean    @default(true) @map("is_active")
+  readerId     String?    @unique @map("reader_id")
   createdAt    DateTime   @default(now()) @map("created_at")
   updatedAt    DateTime   @updatedAt @map("updated_at")
 
+  reader       Reader?    @relation(fields: [readerId], references: [id], onDelete: SetNull)
   createdLoans Loan[]     @relation("LoanCreatedBy")
   auditLogs    AuditLog[]
 
@@ -119,16 +123,19 @@ model Book {
 }
 
 model Reader {
-  id        String       @id
-  name      String
-  card      String       @unique
-  phone     String
-  email     String       @unique
-  type      ReaderType   @default(STUDENT)
-  status    ReaderStatus @default(ACTIVE)
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
+  id          String       @id
+  name        String
+  card        String       @unique
+  studentCode String?      @map("student_code")
+  faculty     String?
+  phone       String
+  email       String       @unique
+  type        ReaderType   @default(STUDENT)
+  status      ReaderStatus @default(ACTIVE)
+  createdAt   DateTime     @default(now()) @map("created_at")
+  updatedAt   DateTime     @updatedAt @map("updated_at")
 
+  user         User?
   loans        Loan[]
   fines        Fine[]
   reservations Reservation[]

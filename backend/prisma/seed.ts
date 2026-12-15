@@ -345,12 +345,14 @@ async function main() {
     });
   }
 
-  // 4. Seed Readers
+  // 4. Seed Readers (University Students & Lecturers)
   const readersData = [
     {
       id: 'RD-2668',
       name: 'Bùi Ngọc Hội',
       card: 'LIB-2026-422',
+      studentCode: '22110422',
+      faculty: 'Công nghệ Thông tin',
       phone: '0903778678',
       email: 'hoi@gmail.com',
       type: ReaderType.STUDENT,
@@ -360,6 +362,8 @@ async function main() {
       id: 'RD-5431',
       name: 'Tạ Xuân Bắc',
       card: 'LIB-2026-346',
+      studentCode: '22110346',
+      faculty: 'Công nghệ Thông tin',
       phone: '0902882781',
       email: 'bac@gmail.com',
       type: ReaderType.STUDENT,
@@ -369,6 +373,8 @@ async function main() {
       id: 'RD-6530',
       name: 'Nguyễn Anh Long',
       card: 'LIB-2026-141',
+      studentCode: '22110141',
+      faculty: 'Điện - Điện tử',
       phone: '0909652112',
       email: 'long@gmail.com',
       type: ReaderType.STUDENT,
@@ -378,6 +384,8 @@ async function main() {
       id: 'RD-7722',
       name: 'Huỳnh Xuân Phụng',
       card: 'LIB-2026-575',
+      studentCode: null,
+      faculty: 'Khoa Công nghệ Thông tin',
       phone: '0933874081',
       email: 'phung@gmail.com',
       type: ReaderType.LECTURER,
@@ -387,6 +395,8 @@ async function main() {
       id: 'RD-8530',
       name: 'Phan Anh Tuấn',
       card: 'LIB-2026-902',
+      studentCode: '22110902',
+      faculty: 'Công nghệ Thông tin',
       phone: '0906772981',
       email: 'tuan@gmail.com',
       type: ReaderType.STUDENT,
@@ -401,6 +411,43 @@ async function main() {
       create: r,
     });
   }
+
+  // 4b. Seed Student User accounts linked 1-to-1 with Student Reader cards
+  const studentPasswordHash = await bcrypt.hash('123456', 10);
+  await prisma.user.upsert({
+    where: { email: 'bac@gmail.com' },
+    update: {
+      name: 'Tạ Xuân Bắc',
+      role: UserRole.STUDENT,
+      isActive: true,
+      readerId: 'RD-5431',
+    },
+    create: {
+      name: 'Tạ Xuân Bắc',
+      email: 'bac@gmail.com',
+      passwordHash: studentPasswordHash,
+      role: UserRole.STUDENT,
+      isActive: true,
+      readerId: 'RD-5431',
+    },
+  });
+  await prisma.user.upsert({
+    where: { email: 'tuan@gmail.com' },
+    update: {
+      name: 'Phan Anh Tuấn',
+      role: UserRole.STUDENT,
+      isActive: true,
+      readerId: 'RD-8530',
+    },
+    create: {
+      name: 'Phan Anh Tuấn',
+      email: 'tuan@gmail.com',
+      passwordHash: studentPasswordHash,
+      role: UserRole.STUDENT,
+      isActive: true,
+      readerId: 'RD-8530',
+    },
+  });
 
   // 5. Seed Loans & LoanItems
   const today = new Date();

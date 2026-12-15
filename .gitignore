@@ -17,3 +17,11 @@ coverage/
 .DS_Store
 Thumbs.db
 *.log
+
+# AI Agent configurations
+.agents/
+AGENTS.md
+.gemini/
+GEMINI.md
+.claude/
+CLAUDE.md
