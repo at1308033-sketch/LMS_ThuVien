@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Save } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
+import { StatusBadge } from '@/components/StatusBadge';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
@@ -10,71 +10,102 @@ import { api, getErrorMessage } from '@/services/api';
 export default function ProfilePage() {
   const { user, setUser } = useAuth();
   const { showToast } = useToast();
-  const [name, setName] = useState('');
+  const [fullName, setFullName] = useState(user?.fullName ?? '');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
-    if (user) setName(user.name);
-  }, [user]);
+    api
+      .getProfile()
+      .then((profile) => {
+        setUser(profile);
+        setFullName(profile.fullName);
+        localStorage.setItem('lms_user', JSON.stringify(profile));
+      })
+      .catch(() => {});
+  }, [setUser]);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     try {
-      const updated = await api.updateProfile({ name });
-      setUser((prev) => (prev ? { ...prev, ...updated } : updated));
-      showToast('Đã cập nhật hồ sơ cá nhân!', 'success');
+      const updated = await api.updateProfile({ fullName });
+      setUser(updated);
+      localStorage.setItem('lms_user', JSON.stringify(updated));
+      showToast('Đã cập nhật hồ sơ cá nhân', 'success');
     } catch (err) {
-      showToast(getErrorMessage(err, 'Không thể cập nhật hồ sơ'), 'error');
+      showToast(getErrorMessage(err), 'error');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <AppShell title="Hồ sơ cá nhân" subtitle="Quản lý thông tin tài khoản quản trị">
-      <div className="max-w-xl mx-auto card-surface p-6 space-y-5">
-        <div className="flex items-center gap-4 pb-4 border-b border-slate-100">
-          <div className="w-14 h-14 rounded-2xl bg-blue-600 text-white text-xl font-bold flex items-center justify-center">
-            {user?.name?.charAt(0).toUpperCase()}
-          </div>
-          <div>
-            <h3 className="text-lg font-bold text-slate-900">{user?.name}</h3>
-            <p className="text-sm text-slate-500">
-              {user?.email} • <span className="uppercase">{user?.role}</span>
-            </p>
-          </div>
+    <AppShell title="Hồ sơ cá nhân" subtitle="Thông tin tài khoản và thẻ thư viện">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="card-surface p-6 space-y-4">
+          <h2 className="font-bold text-slate-900">Thông tin tài khoản</h2>
+          <form onSubmit={handleSave} className="space-y-4">
+            <div>
+              <label className="block text-xs font-semibold text-slate-700 mb-1">
+                Họ và tên
+              </label>
+              <input
+                type="text"
+                required
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                className="input-field"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p className="text-slate-500">Email</p>
+                <p className="font-semibold text-slate-900 mt-0.5">{user?.email}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200">
+                <p className="text-slate-500">Tên đăng nhập</p>
+                <p className="font-semibold text-slate-900 mt-0.5">{user?.username}</p>
+              </div>
+            </div>
+            <button type="submit" disabled={saving} className="btn-primary">
+              {saving ? 'Đang lưu...' : 'Lưu thông tin'}
+            </button>
+          </form>
         </div>
 
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Email (không thể thay đổi)
-            </label>
-            <input
-              type="email"
-              disabled
-              value={user?.email || ''}
-              className="input-field bg-slate-100"
-            />
+        <div className="card-surface p-6 space-y-4">
+          <h2 className="font-bold text-slate-900">Vai trò & Thẻ thư viện</h2>
+          <div className="space-y-3 text-sm">
+            <div className="flex items-center justify-between py-2 border-b border-slate-100">
+              <span className="text-slate-500">Vai trò</span>
+              <span className="font-semibold">{user?.roles.join(', ')}</span>
+            </div>
+            <div className="flex items-center justify-between py-2 border-b border-slate-100">
+              <span className="text-slate-500">Trạng thái tài khoản</span>
+              <StatusBadge status={user?.status ?? 'ACTIVE'} />
+            </div>
+            {user?.cardNumber && (
+              <div className="flex items-center justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Số thẻ thư viện</span>
+                <span className="font-mono font-bold text-blue-700">{user.cardNumber}</span>
+              </div>
+            )}
+            {user?.className && (
+              <div className="flex items-center justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Lớp học / Cấp</span>
+                <span className="font-semibold">
+                  Lớp {user.className} ({user.academicYearName})
+                </span>
+              </div>
+            )}
+            {user?.department && (
+              <div className="flex items-center justify-between py-2 border-b border-slate-100">
+                <span className="text-slate-500">Tổ bộ môn</span>
+                <span className="font-semibold">{user.department}</span>
+              </div>
+            )}
           </div>
-          <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Họ và tên hiển thị *
-            </label>
-            <input
-              type="text"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="input-field"
-            />
-          </div>
-          <button type="submit" disabled={saving} className="btn-primary">
-            <Save className="w-4 h-4" />
-            {saving ? 'Đang lưu...' : 'Lưu thay đổi'}
-          </button>
-        </form>
+        </div>
       </div>
     </AppShell>
   );

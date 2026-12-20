@@ -8,13 +8,26 @@ import { api } from '@/services/api';
 interface AuthContextValue {
   user: AuthUser | null;
   loading: boolean;
-  login: (email: string, password: string) => Promise<void>;
-  readerLogin: (email: string, card: string) => Promise<void>;
+  login: (identifier: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
   setUser: React.Dispatch<React.SetStateAction<AuthUser | null>>;
+  hasRole: (role: string) => boolean;
+  hasPermission: (perm: string) => boolean;
+  getHomeRoute: (targetUser?: AuthUser | null) => string;
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+export function getHomeRouteForUser(u?: AuthUser | null): string {
+  if (!u) return '/login';
+  if (u.roles.includes('ADMIN') || u.roles.includes('LIBRARIAN')) {
+    return '/dashboard';
+  }
+  if (u.roles.includes('TEACHER')) {
+    return '/portal/teacher';
+  }
+  return '/portal/student';
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
@@ -35,16 +48,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(false);
   }, []);
 
-  const login = async (email: string, password: string) => {
-    const loggedIn = await api.login(email, password);
+  const login = async (identifier: string, password: string) => {
+    const loggedIn = await api.login(identifier, password);
     setUser(loggedIn);
-    router.push('/dashboard');
-  };
-
-  const readerLogin = async (email: string, card: string) => {
-    const loggedIn = await api.readerLogin(email, card);
-    setUser(loggedIn);
-    router.push('/portal');
+    router.push(getHomeRouteForUser(loggedIn));
   };
 
   const logout = async () => {
@@ -53,9 +60,21 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     router.push('/login');
   };
 
+  const hasRole = (role: string) => Boolean(user?.roles.includes(role));
+  const hasPermission = (perm: string) => Boolean(user?.permissions.includes(perm));
+
   return (
     <AuthContext.Provider
-      value={{ user, loading, login, readerLogin, logout, setUser }}
+      value={{
+        user,
+        loading,
+        login,
+        logout,
+        setUser,
+        hasRole,
+        hasPermission,
+        getHomeRoute: (u = user) => getHomeRouteForUser(u),
+      }}
     >
       {children}
     </AuthContext.Provider>

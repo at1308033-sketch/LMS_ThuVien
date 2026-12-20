@@ -1,18 +1,25 @@
 import axios from 'axios';
 import type {
+  AcademicYearRecord,
   AuditLogItem,
   AuthUser,
-  Book,
-  Fine,
-  FineCalculationResult,
-  Loan,
-  MonthlyLoansReport,
+  AuthorRecord,
+  BookCopyRecord,
+  BorrowRequestRecord,
+  BorrowTransactionRecord,
+  CatalogBook,
+  CategoryRecord,
+  LibraryPolicyRecord,
+  LoginResponse,
   NotificationItem,
-  Reader,
-  ReportSummary,
-  Reservation,
-  StaffUser,
-  Supplier,
+  PermissionRecord,
+  PublisherRecord,
+  ReportOverview,
+  RoleRecord,
+  SchoolClassRecord,
+  StudentRecord,
+  TeacherRecord,
+  UserRecord,
 } from '@/types/lms';
 
 function resolveApiBaseUrl(): string {
@@ -62,7 +69,10 @@ client.interceptors.response.use(
 const unwrap = <T>(promise: Promise<{ data: T }>): Promise<T> =>
   promise.then((res) => res.data);
 
-export function getErrorMessage(error: unknown, fallback = 'Đã xảy ra lỗi'): string {
+export function getErrorMessage(
+  error: unknown,
+  fallback = 'Đã xảy ra lỗi hệ thống',
+): string {
   if (axios.isAxiosError(error)) {
     const msg = error.response?.data?.message;
     if (Array.isArray(msg)) return msg.join(', ');
@@ -74,38 +84,16 @@ export function getErrorMessage(error: unknown, fallback = 'Đã xảy ra lỗi'
 
 export const api = {
   // Auth
-  login: async (email: string, password: string): Promise<AuthUser> => {
-    const data = await unwrap<AuthUser>(client.post('/auth/login', { email, password }));
-    if (typeof window !== 'undefined' && data.accessToken) {
-      localStorage.setItem('lms_token', data.accessToken);
-      localStorage.setItem('lms_user', JSON.stringify(data));
-    }
-    return data;
-  },
-  readerLogin: async (email: string, card: string): Promise<AuthUser> => {
-    const data = await unwrap<AuthUser>(
-      client.post('/auth/reader-login', { email, card }),
+  login: async (identifier: string, password: string): Promise<AuthUser> => {
+    const data = await unwrap<LoginResponse>(
+      client.post('/auth/login', { identifier, password }),
     );
     if (typeof window !== 'undefined' && data.accessToken) {
       localStorage.setItem('lms_token', data.accessToken);
-      localStorage.setItem('lms_user', JSON.stringify(data));
+      localStorage.setItem('lms_user', JSON.stringify(data.user));
     }
-    return data;
+    return data.user;
   },
-  forgotPassword: (email: string) =>
-    unwrap<{ message: string; challengeToken?: string; demoOtp?: string }>(
-      client.post('/auth/forgot-password', { email }),
-    ),
-  resetPassword: (
-    email: string,
-    otp: string,
-    newPass: string,
-    challengeToken?: string,
-  ) =>
-    unwrap<{ message: string }>(
-      client.post('/auth/reset-password', { email, otp, newPass, challengeToken }),
-    ),
-  me: () => unwrap<AuthUser>(client.get('/auth/me')),
   logout: async () => {
     try {
       await client.post('/auth/logout');
@@ -116,170 +104,220 @@ export const api = {
       }
     }
   },
-  changePassword: (current: string, newPass: string) =>
-    unwrap<{ message: string }>(client.post('/auth/change-password', { current, newPass })),
-  updateProfile: async (payload: { name: string; role?: string }): Promise<AuthUser> => {
-    const data = await unwrap<AuthUser>(client.put('/auth/profile', payload));
-    if (typeof window !== 'undefined') {
-      const existing = JSON.parse(localStorage.getItem('lms_user') || '{}');
-      localStorage.setItem('lms_user', JSON.stringify({ ...existing, ...data }));
-    }
-    return data;
-  },
-
-  // Books
-  getBooks: (params?: { q?: string; category?: string; status?: string }) =>
-    unwrap<Book[]>(client.get('/books', { params })),
-  getBookByCode: (code: string) =>
-    unwrap<Book>(client.get(`/books/${encodeURIComponent(code)}`)),
-  getRelatedBooks: (code: string) =>
-    unwrap<Book[]>(client.get(`/books/${encodeURIComponent(code)}/related`)),
-  createBook: (payload: FormData | Record<string, unknown>) =>
-    unwrap<Book>(client.post('/books', payload)),
-  updateBook: (code: string, payload: FormData | Record<string, unknown>) =>
-    unwrap<Book>(client.put(`/books/${encodeURIComponent(code)}`, payload)),
-  deleteBook: (code: string) =>
-    unwrap<{ message: string }>(client.delete(`/books/${encodeURIComponent(code)}`)),
-
-  // Readers
-  getReaders: () => unwrap<Reader[]>(client.get('/readers')),
-  getReaderById: (id: string) =>
-    unwrap<Reader>(client.get(`/readers/${encodeURIComponent(id)}`)),
-  createReader: (payload: Record<string, unknown>) =>
-    unwrap<Reader>(client.post('/readers', payload)),
-  updateReader: (id: string, payload: Record<string, unknown>) =>
-    unwrap<Reader>(client.put(`/readers/${encodeURIComponent(id)}`, payload)),
-  deleteReader: (id: string) =>
-    unwrap<{ message: string }>(client.delete(`/readers/${encodeURIComponent(id)}`)),
-
-  // Loans
-  getLoans: () => unwrap<Loan[]>(client.get('/loans')),
-  getLoanById: (id: string) =>
-    unwrap<Loan>(client.get(`/loans/${encodeURIComponent(id)}`)),
-  previewLoanFine: (id: string, damagedBooks = 0) =>
-    unwrap<FineCalculationResult>(
-      client.get(`/loans/${encodeURIComponent(id)}/fine-preview`, {
-        params: { damagedBooks },
-      }),
+  getProfile: () => unwrap<AuthUser>(client.get('/auth/profile')),
+  updateProfile: (payload: { fullName?: string; avatarUrl?: string }) =>
+    unwrap<AuthUser>(client.patch('/auth/profile', payload)),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    unwrap<{ ok: boolean; message: string }>(
+      client.put('/auth/change-password', { currentPassword, newPassword }),
     ),
-  createLoan: (payload: Record<string, unknown>) =>
-    unwrap<Loan>(client.post('/loans', payload)),
-  updateLoan: (id: string, payload: Record<string, unknown>) =>
-    unwrap<Loan>(client.put(`/loans/${encodeURIComponent(id)}`, payload)),
-  returnLoanItems: (
+  forgotPassword: (email: string) =>
+    unwrap<{ ok: boolean; message: string; devOtpPreview?: string }>(
+      client.post('/auth/forgot-password', { email }),
+    ),
+  resetPassword: (email: string, otp: string, newPassword: string) =>
+    unwrap<{ ok: boolean; message: string }>(
+      client.post('/auth/reset-password', { email, otp, newPassword }),
+    ),
+
+  // Users & RBAC (Admin)
+  getUsers: (params?: { q?: string; role?: string; status?: string }) =>
+    unwrap<UserRecord[]>(client.get('/users', { params })),
+  createUser: (payload: {
+    username: string;
+    email: string;
+    fullName: string;
+    password: string;
+    roleCodes: string[];
+  }) => unwrap<UserRecord>(client.post('/users', payload)),
+  updateUser: (
     id: string,
-    payload: { bookCodes: string[]; damagedBooks?: number; autoCreateFine?: boolean },
+    payload: {
+      fullName?: string;
+      status?: string;
+      roleCodes?: string[];
+      resetPassword?: string;
+    },
+  ) => unwrap<UserRecord>(client.patch(`/users/${id}`, payload)),
+  getRbacMatrix: () =>
+    unwrap<{ roles: RoleRecord[]; permissions: PermissionRecord[] }>(
+      client.get('/users/rbac/matrix'),
+    ),
+  updateRolePermissions: (roleCode: string, permissionCodes: string[]) =>
+    unwrap<{ roles: RoleRecord[]; permissions: PermissionRecord[] }>(
+      client.put(`/users/rbac/roles/${roleCode}/permissions`, { permissionCodes }),
+    ),
+
+  // Academic (Years, Classes, Students, Teachers)
+  getAcademicYears: () => unwrap<AcademicYearRecord[]>(client.get('/academic/years')),
+  createAcademicYear: (payload: {
+    code: string;
+    name: string;
+    startDate: string;
+    endDate: string;
+    isActive?: boolean;
+  }) => unwrap<AcademicYearRecord>(client.post('/academic/years', payload)),
+  activateAcademicYear: (id: string) =>
+    unwrap<AcademicYearRecord>(client.patch(`/academic/years/${id}/activate`)),
+  getClasses: (params?: { academicYearId?: string; educationLevel?: string }) =>
+    unwrap<SchoolClassRecord[]>(client.get('/academic/classes', { params })),
+  createClass: (payload: {
+    academicYearId: string;
+    name: string;
+    gradeLevel: number;
+    homeroomTeacherId?: string;
+  }) => unwrap<SchoolClassRecord>(client.post('/academic/classes', payload)),
+  getStudents: (params?: {
+    q?: string;
+    schoolClassId?: string;
+    educationLevel?: string;
+  }) => unwrap<StudentRecord[]>(client.get('/academic/students', { params })),
+  createStudent: (payload: Record<string, unknown>) =>
+    unwrap<StudentRecord>(client.post('/academic/students', payload)),
+  bulkImportStudents: (payload: {
+    schoolClassId: string;
+    defaultPassword?: string;
+    students: Array<Record<string, unknown>>;
+  }) =>
+    unwrap<{
+      schoolClass: string;
+      createdCount: number;
+      skippedEmails: string[];
+    }>(client.post('/academic/students/bulk-import', payload)),
+  updateStudent: (id: string, payload: Record<string, unknown>) =>
+    unwrap<StudentRecord>(client.patch(`/academic/students/${id}`, payload)),
+  getTeachers: (q?: string) =>
+    unwrap<TeacherRecord[]>(client.get('/academic/teachers', { params: q ? { q } : undefined })),
+  createTeacher: (payload: Record<string, unknown>) =>
+    unwrap<TeacherRecord>(client.post('/academic/teachers', payload)),
+  updateTeacher: (id: string, payload: Record<string, unknown>) =>
+    unwrap<TeacherRecord>(client.patch(`/academic/teachers/${id}`, payload)),
+
+  // Policies
+  getPolicies: () => unwrap<LibraryPolicyRecord[]>(client.get('/policies')),
+  updatePolicy: (targetGroup: string, payload: Record<string, unknown>) =>
+    unwrap<LibraryPolicyRecord>(client.put(`/policies/${targetGroup}`, payload)),
+
+  // Catalog
+  searchBooks: (params?: {
+    q?: string;
+    categoryId?: string;
+    authorId?: string;
+    gradeLevel?: number;
+    availableOnly?: boolean;
+    page?: number;
+    limit?: number;
+  }) =>
+    unwrap<{ items: CatalogBook[]; total: number; page: number; limit: number }>(
+      client.get('/catalog/books', { params }),
+    ),
+  getBookDetail: (id: string) =>
+    unwrap<CatalogBook>(client.get(`/catalog/books/${id}`)),
+  createBook: (payload: Record<string, unknown>) =>
+    unwrap<CatalogBook>(client.post('/catalog/books', payload)),
+  updateBook: (id: string, payload: Record<string, unknown>) =>
+    unwrap<CatalogBook>(client.patch(`/catalog/books/${id}`, payload)),
+  archiveBook: (id: string) =>
+    unwrap<{ ok: boolean }>(client.delete(`/catalog/books/${id}`)),
+  getCategories: () => unwrap<CategoryRecord[]>(client.get('/catalog/categories')),
+  createCategory: (payload: { code: string; name: string; description?: string }) =>
+    unwrap<CategoryRecord>(client.post('/catalog/categories', payload)),
+  getAuthors: () => unwrap<AuthorRecord[]>(client.get('/catalog/authors')),
+  createAuthor: (payload: { name: string; nationality?: string }) =>
+    unwrap<AuthorRecord>(client.post('/catalog/authors', payload)),
+  getPublishers: () => unwrap<PublisherRecord[]>(client.get('/catalog/publishers')),
+  createPublisher: (payload: { name: string; address?: string }) =>
+    unwrap<PublisherRecord>(client.post('/catalog/publishers', payload)),
+
+  // Inventory (BookCopy)
+  getCopies: (params?: {
+    bookId?: string;
+    status?: string;
+    condition?: string;
+    q?: string;
+  }) => unwrap<BookCopyRecord[]>(client.get('/inventory/copies', { params })),
+  addCopies: (payload: Record<string, unknown>) =>
+    unwrap<{ addedCount: number; copies: BookCopyRecord[] }>(
+      client.post('/inventory/copies', payload),
+    ),
+  updateCopy: (id: string, payload: Record<string, unknown>) =>
+    unwrap<BookCopyRecord>(client.patch(`/inventory/copies/${id}`, payload)),
+  restoreDamagedCopy: (id: string) =>
+    unwrap<BookCopyRecord>(client.patch(`/inventory/copies/${id}/restore`)),
+
+  // Borrowing & Circulation
+  createBorrowRequest: (bookIds: string[], notes?: string) =>
+    unwrap<BorrowRequestRecord>(client.post('/borrowing/requests', { bookIds, notes })),
+  getMyRequests: () =>
+    unwrap<BorrowRequestRecord[]>(client.get('/borrowing/requests/mine')),
+  cancelMyRequest: (id: string) =>
+    unwrap<BorrowRequestRecord>(client.patch(`/borrowing/requests/${id}/cancel`)),
+  getAllRequests: (status?: string) =>
+    unwrap<BorrowRequestRecord[]>(
+      client.get('/borrowing/requests', { params: status ? { status } : undefined }),
+    ),
+  reviewRequest: (
+    id: string,
+    decision: 'APPROVE' | 'REJECT',
+    rejectionReason?: string,
   ) =>
-    unwrap<Loan & { returnedBookCodes: string[]; allReturned: boolean }>(
-      client.post(`/loans/${encodeURIComponent(id)}/return-items`, payload),
-    ),
-  cancelLoan: (id: string) =>
-    unwrap<{ message: string }>(client.delete(`/loans/${encodeURIComponent(id)}`)),
-
-  // Fines
-  getFines: () => unwrap<Fine[]>(client.get('/fines')),
-  calculateFine: (payload: {
-    readerType: string;
-    overdueDays: number;
-    bookCount: number;
-    damagedBooks?: number;
-  }) => unwrap<FineCalculationResult>(client.post('/fines/calculate', payload)),
-  createFine: (payload: Record<string, unknown>) =>
-    unwrap<Fine>(client.post('/fines', payload)),
-  markFinePaid: (id: string) =>
-    unwrap<Fine>(client.patch(`/fines/${encodeURIComponent(id)}/paid`)),
-  deleteFine: (id: string) =>
-    unwrap<{ message: string }>(client.delete(`/fines/${encodeURIComponent(id)}`)),
-
-  // Reservations
-  getReservations: () => unwrap<Reservation[]>(client.get('/reservations')),
-  createReservation: (payload: Record<string, unknown>) =>
-    unwrap<{ message: string; reservation: Reservation; email_sent: boolean }>(
-      client.post('/reservations', payload),
-    ),
-  updateReservationStatus: (id: string, status: string) =>
-    unwrap<Reservation>(
-      client.patch(`/reservations/${encodeURIComponent(id)}/status`, { status }),
-    ),
-  fulfillReservation: (id: string) =>
-    unwrap<{ message: string; loanId: string; reservation: Reservation }>(
-      client.post(`/reservations/${encodeURIComponent(id)}/fulfill`),
-    ),
-  deleteReservation: (id: string) =>
-    unwrap<{ message: string }>(
-      client.delete(`/reservations/${encodeURIComponent(id)}`),
-    ),
-
-  // Users (Admin RBAC)
-  getUsers: () => unwrap<StaffUser[]>(client.get('/users')),
-  createUser: (payload: Record<string, unknown>) =>
-    unwrap<StaffUser>(client.post('/users', payload)),
-  updateUser: (id: number, payload: Record<string, unknown>) =>
-    unwrap<StaffUser>(client.put(`/users/${id}`, payload)),
-  deleteUser: (id: number) =>
-    unwrap<{ message: string }>(client.delete(`/users/${id}`)),
-
-  // Suppliers
-  getSuppliers: () => unwrap<Supplier[]>(client.get('/suppliers')),
-  getSupplierById: (id: string) =>
-    unwrap<Supplier>(client.get(`/suppliers/${encodeURIComponent(id)}`)),
-  createSupplier: (payload: Record<string, unknown>) =>
-    unwrap<Supplier>(client.post('/suppliers', payload)),
-  updateSupplier: (id: string, payload: Record<string, unknown>) =>
-    unwrap<Supplier>(client.put(`/suppliers/${encodeURIComponent(id)}`, payload)),
-  deleteSupplier: (id: string) =>
-    unwrap<{ message: string }>(client.delete(`/suppliers/${encodeURIComponent(id)}`)),
-
-  // Notifications
-  getNotifications: () => unwrap<NotificationItem[]>(client.get('/notifications')),
-  createNotification: (payload: { title: string; message: string; type?: string }) =>
-    unwrap<NotificationItem>(client.post('/notifications', payload)),
-  markNotificationRead: (id: string) =>
-    unwrap<NotificationItem>(
-      client.patch(`/notifications/${encodeURIComponent(id)}/read`),
-    ),
-  markAllNotificationsRead: () =>
-    unwrap<{ message: string }>(client.patch('/notifications/read-all')),
-  sendDueReminders: () =>
-    unwrap<{ remindedCount: number; message: string }>(
-      client.post('/notifications/send-due-reminders'),
-    ),
-  deleteNotification: (id: string) =>
-    unwrap<{ message: string }>(
-      client.delete(`/notifications/${encodeURIComponent(id)}`),
-    ),
-
-  // Audit logs
-  getAuditLogs: () => unwrap<AuditLogItem[]>(client.get('/audit-logs')),
-
-  // Reports
-  getReportSummary: (params?: { from?: string; to?: string; category?: string }) =>
-    unwrap<ReportSummary>(client.get('/reports/summary', { params })),
-  getMonthlyLoans: () => unwrap<MonthlyLoansReport>(client.get('/reports/monthly-loans')),
-
-  // Reader Self-Service Portal
-  getPortalMe: () => unwrap<any>(client.get('/portal/me')),
-  getPortalRecommendations: () => unwrap<any[]>(client.get('/portal/recommendations')),
-  portalRenewLoan: (loanId: string, extraDays?: number) =>
-    unwrap<{ message: string; due: string; renewCount: number }>(
-      client.post(`/portal/loans/${encodeURIComponent(loanId)}/renew`, {
-        extraDays,
+    unwrap<BorrowRequestRecord>(
+      client.patch(`/borrowing/requests/${id}/review`, {
+        decision,
+        rejectionReason,
       }),
     ),
-  portalReserveBook: (bookCode: string, notes?: string) =>
-    unwrap<{ message: string; id: string }>(
-      client.post('/portal/reservations', { bookCode, notes }),
+  checkout: (payload: {
+    borrowRequestId?: string;
+    borrowerUserId?: string;
+    copyCodes?: string[];
+    notes?: string;
+  }) =>
+    unwrap<BorrowTransactionRecord>(
+      client.post('/borrowing/transactions/checkout', payload),
     ),
-  portalCancelReservation: (id: string) =>
-    unwrap<{ message: string }>(
-      client.delete(`/portal/reservations/${encodeURIComponent(id)}`),
+  getMyTransactions: () =>
+    unwrap<BorrowTransactionRecord[]>(
+      client.get('/borrowing/transactions/mine'),
+    ),
+  getAllTransactions: (params?: { status?: string; pendingRenewalOnly?: boolean }) =>
+    unwrap<BorrowTransactionRecord[]>(
+      client.get('/borrowing/transactions', { params }),
+    ),
+  returnItems: (
+    transactionId: string,
+    items: Array<{ copyCode?: string; bookCopyId?: string; condition: string; violationNote?: string }>,
+  ) =>
+    unwrap<BorrowTransactionRecord>(
+      client.post(`/borrowing/transactions/${transactionId}/return`, { items }),
+    ),
+  requestRenewal: (transactionId: string) =>
+    unwrap<BorrowTransactionRecord>(
+      client.post(`/borrowing/transactions/${transactionId}/renewal-request`),
+    ),
+  reviewRenewal: (transactionId: string, approve: boolean, note?: string) =>
+    unwrap<BorrowTransactionRecord>(
+      client.patch(`/borrowing/transactions/${transactionId}/renewal-review`, {
+        approve,
+        note,
+      }),
+    ),
+  sweepOverdue: () =>
+    unwrap<{ markedOverdue: number }>(
+      client.post('/borrowing/transactions/sweep-overdue'),
     ),
 
-  // System Backup & Restore (Admin/IT)
-  getSystemStats: () => unwrap<any>(client.get('/system/stats')),
-  downloadSystemBackup: () => unwrap<any>(client.get('/system/backup')),
-  restoreSystemBackup: (payload: unknown) =>
-    unwrap<{ message: string; restoredCounts: Record<string, number> }>(
-      client.post('/system/restore', payload),
+  // Notifications, Reports & Audit
+  getNotifications: () =>
+    unwrap<{ items: NotificationItem[]; unreadCount: number }>(
+      client.get('/notifications/mine'),
     ),
+  markNotificationRead: (id: string) =>
+    unwrap<{ ok: boolean }>(client.patch(`/notifications/${id}/read`)),
+  markAllNotificationsRead: () =>
+    unwrap<{ ok: boolean }>(client.patch('/notifications/read-all')),
+  getReportOverview: () => unwrap<ReportOverview>(client.get('/reports/overview')),
+  getAuditLogs: (params?: { action?: string; q?: string; limit?: number }) =>
+    unwrap<AuditLogItem[]>(client.get('/audit/logs', { params })),
+  getSystemSnapshot: () => unwrap<Record<string, unknown>>(client.get('/audit/snapshot')),
 };

@@ -2,41 +2,34 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { BookOpen, Lock, Mail, ArrowRight, CreditCard } from 'lucide-react';
+import { ArrowRight, BookOpen, Lock, Mail } from 'lucide-react';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { getErrorMessage } from '@/services/api';
 
+const QUICK_ACCOUNTS = [
+  { label: 'Quản trị viên', email: 'admin@schoollib.vn', pass: 'admin123' },
+  { label: 'Thủ thư', email: 'librarian@schoollib.vn', pass: '123456' },
+  { label: 'Giáo viên', email: 'teacher.secondary@schoollib.vn', pass: '123456' },
+  { label: 'HS Tiểu học (Lớp 3A)', email: 'student.primary@schoollib.vn', pass: '123456' },
+  { label: 'HS THCS (Lớp 8A)', email: 'student.secondary@schoollib.vn', pass: '123456' },
+];
+
 export default function LoginPage() {
-  const { login, readerLogin } = useAuth();
+  const { login } = useAuth();
   const { showToast } = useToast();
-  const [mode, setMode] = useState<'staff' | 'reader'>('staff');
-  const [email, setEmail] = useState('admin@library.vn');
+  const [identifier, setIdentifier] = useState('admin@schoollib.vn');
   const [password, setPassword] = useState('admin123');
-  const [readerEmail, setReaderEmail] = useState('bac@gmail.com');
-  const [readerCard, setReaderCard] = useState('LIB-2026-346');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
     try {
-      if (mode === 'staff') {
-        await login(email, password);
-      } else {
-        await readerLogin(readerEmail, readerCard);
-      }
+      await login(identifier, password);
       showToast('Đăng nhập thành công!', 'success');
     } catch (err) {
-      showToast(
-        getErrorMessage(
-          err,
-          mode === 'staff'
-            ? 'Email hoặc mật khẩu không đúng'
-            : 'Email hoặc số thẻ thư viện không đúng',
-        ),
-        'error',
-      );
+      showToast(getErrorMessage(err, 'Tài khoản hoặc mật khẩu không đúng'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -44,235 +37,128 @@ export default function LoginPage() {
 
   return (
     <div className="min-h-screen grid lg:grid-cols-2 bg-slate-50">
-      {/* Left Brand Panel */}
       <div className="hidden lg:flex flex-col justify-between bg-[#0F172A] text-white p-12 relative overflow-hidden">
         <div className="absolute -right-24 -top-24 w-96 h-96 rounded-full bg-blue-600/20 blur-3xl" />
-        <div className="absolute -left-24 -bottom-24 w-96 h-96 rounded-full bg-indigo-500/20 blur-3xl" />
+        <div className="absolute -left-24 -bottom-24 w-96 h-96 rounded-full bg-sky-500/20 blur-3xl" />
 
         <div className="relative flex items-center gap-3">
           <div className="w-11 h-11 rounded-xl bg-blue-600 flex items-center justify-center shadow-lg shadow-blue-600/30">
             <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="font-bold text-lg">LMS Thư Viện</h1>
+            <h1 className="font-bold text-lg">Thư viện Trường Tiểu học & THCS</h1>
             <p className="text-xs text-slate-400">
-              Cổng quản trị và tra cứu tài liệu
+              Hệ thống Quản lý Thư viện Trường học
             </p>
           </div>
         </div>
 
         <div className="relative space-y-5 max-w-md">
           <h2 className="text-4xl font-bold leading-tight">
-            Quản lý thư viện tập trung, dễ theo dõi và tra cứu nhanh.
+            Đồng hành cùng văn hóa đọc từ bậc Tiểu học đến THCS.
           </h2>
           <p className="text-slate-300 text-sm leading-relaxed">
-            Phục vụ nghiệp vụ thủ thư tại quầy từ quản lý kho sách, lập phiếu
-            mượn trả, thu phạt đến sao lưu dữ liệu, đồng thời hỗ trợ độc giả tự
-            tra cứu, đặt trước và gia hạn trực tuyến.
+            Hỗ trợ 4 vai trò đăng nhập thống nhất: Quản trị viên cấu hình năm
+            học/lớp học và chính sách, Thủ thư vận hành từng bản sao sách &amp; quầy
+            mượn trả, Giáo viên và Học sinh tra cứu, đặt mượn và gia hạn trực tuyến.
           </p>
         </div>
 
         <p className="relative text-xs text-slate-500">
-          Thư viện Trung tâm - Hệ thống Quản lý Thư viện
+          School Library Management System
         </p>
       </div>
 
-      {/* Right Login Form */}
       <div className="flex items-center justify-center p-6 sm:p-12">
         <div className="w-full max-w-md card-surface p-8 space-y-6">
           <div className="space-y-1.5">
             <h2 className="text-2xl font-bold text-slate-900">Đăng nhập hệ thống</h2>
             <p className="text-sm text-slate-500">
-              Chọn cổng đăng nhập dành cho Nhân sự hoặc Độc giả thư viện
+              Sử dụng tài khoản nhà trường được Quản trị viên cấp phép
             </p>
           </div>
 
-          {/* Portal Switcher */}
-          <div className="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-slate-100">
-            <button
-              type="button"
-              onClick={() => setMode('staff')}
-              className={`py-2 rounded-lg text-xs font-bold transition ${
-                mode === 'staff'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Nhân viên / Admin
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('reader')}
-              className={`py-2 rounded-lg text-xs font-bold transition ${
-                mode === 'reader'
-                  ? 'bg-white text-blue-600 shadow-sm'
-                  : 'text-slate-600 hover:text-slate-900'
-              }`}
-            >
-              Cổng Độc Giả
-            </button>
-          </div>
-
           <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'staff' ? (
-              <>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Email đăng nhập
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="email"
-                      required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      className="input-field pl-11"
-                      placeholder="admin@library.vn"
-                    />
-                  </div>
-                </div>
+            <div>
+              <label
+                htmlFor="login-identifier"
+                className="block text-xs font-semibold text-slate-700 mb-1.5"
+              >
+                Email hoặc tên đăng nhập
+              </label>
+              <div className="relative">
+                <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-identifier"
+                  type="text"
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="nhap.email@schoollib.vn"
+                  className="input-field !pl-10"
+                />
+              </div>
+            </div>
 
-                <div>
-                  <div className="flex items-center justify-between mb-1.5">
-                    <label className="block text-xs font-semibold text-slate-700">
-                      Mật khẩu
-                    </label>
-                    <Link
-                      href="/forgot-password"
-                      className="text-xs font-semibold text-blue-600 hover:underline"
-                    >
-                      Quên mật khẩu?
-                    </Link>
-                  </div>
-                  <div className="relative">
-                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="password"
-                      required
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      className="input-field pl-11"
-                      placeholder="••••••••"
-                    />
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Email độc giả
-                  </label>
-                  <div className="relative">
-                    <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="email"
-                      required
-                      value={readerEmail}
-                      onChange={(e) => setReaderEmail(e.target.value)}
-                      className="input-field pl-11"
-                      placeholder="bac@gmail.com"
-                    />
-                  </div>
-                </div>
+            <div>
+              <label
+                htmlFor="login-password"
+                className="block text-xs font-semibold text-slate-700 mb-1.5"
+              >
+                Mật khẩu
+              </label>
+              <div className="relative">
+                <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  id="login-password"
+                  type="password"
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="••••••"
+                  className="input-field !pl-10"
+                />
+              </div>
+            </div>
 
-                <div>
-                  <label className="block text-xs font-semibold text-slate-700 mb-1.5">
-                    Số thẻ thư viện
-                  </label>
-                  <div className="relative">
-                    <CreditCard className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    <input
-                      type="text"
-                      required
-                      value={readerCard}
-                      onChange={(e) => setReaderCard(e.target.value)}
-                      className="input-field pl-11 font-mono"
-                      placeholder="LIB-2026-346"
-                    />
-                  </div>
-                </div>
-              </>
-            )}
+            <div className="flex justify-end">
+              <Link
+                href="/forgot-password"
+                className="text-xs font-semibold text-blue-600 hover:underline"
+              >
+                Quên mật khẩu?
+              </Link>
+            </div>
 
             <button
               type="submit"
               disabled={submitting}
-              className="btn-primary w-full py-3"
+              className="btn-primary w-full justify-center"
             >
-              {submitting
-                ? 'Đang xác thực...'
-                : mode === 'staff'
-                  ? 'Đăng nhập Quản trị'
-                  : 'Vào Cổng Độc Giả'}
+              {submitting ? 'Đang xác thực...' : 'Đăng nhập'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
 
           <div className="pt-4 border-t border-slate-100 space-y-2">
-            <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Tài khoản dùng thử
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              Chọn nhanh tài khoản mẫu kiểm thử 4 vai trò
             </p>
-            {mode === 'staff' ? (
-              <div className="grid grid-cols-2 gap-2">
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_ACCOUNTS.map((acc) => (
                 <button
+                  key={acc.email}
                   type="button"
                   onClick={() => {
-                    setEmail('admin@library.vn');
-                    setPassword('admin123');
+                    setIdentifier(acc.email);
+                    setPassword(acc.pass);
                   }}
-                  className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition"
+                  className="text-xs px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-blue-50 hover:border-blue-300 text-slate-700 transition"
                 >
-                  <p className="text-xs font-bold text-slate-800">Quản trị viên</p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    admin@library.vn
-                  </p>
+                  {acc.label}
                 </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('librarian@library.vn');
-                    setPassword('123456');
-                  }}
-                  className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition"
-                >
-                  <p className="text-xs font-bold text-slate-800">Thủ thư</p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    librarian@library.vn
-                  </p>
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReaderEmail('bac@gmail.com');
-                    setReaderCard('LIB-2026-346');
-                  }}
-                  className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition"
-                >
-                  <p className="text-xs font-bold text-slate-800">Sinh viên</p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    LIB-2026-346
-                  </p>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setReaderEmail('phung@gmail.com');
-                    setReaderCard('LIB-2026-575');
-                  }}
-                  className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition"
-                >
-                  <p className="text-xs font-bold text-slate-800">Giảng viên</p>
-                  <p className="text-[11px] text-slate-500 truncate">
-                    LIB-2026-575
-                  </p>
-                </button>
-              </div>
-            )}
+              ))}
+            </div>
           </div>
         </div>
       </div>

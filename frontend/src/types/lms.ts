@@ -1,235 +1,383 @@
+export type UserRoleCode = 'ADMIN' | 'LIBRARIAN' | 'TEACHER' | 'STUDENT';
+export type AccountStatus = 'ACTIVE' | 'LOCKED' | 'INACTIVE';
+export type EducationLevel = 'PRIMARY' | 'SECONDARY';
+export type ReaderCardStatus = 'ACTIVE' | 'LOCKED' | 'EXPIRED';
+export type BookCopyCondition = 'GOOD' | 'WORN' | 'DAMAGED' | 'LOST';
+export type BookCopyStatus =
+  | 'AVAILABLE'
+  | 'RESERVED'
+  | 'BORROWED'
+  | 'DAMAGED'
+  | 'LOST';
+export type BorrowRequestStatus =
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED'
+  | 'CANCELLED';
+export type BorrowTransactionStatus =
+  | 'BORROWED'
+  | 'OVERDUE'
+  | 'RETURNED'
+  | 'LOST';
+export type RenewalRequestStatus =
+  | 'NONE'
+  | 'PENDING'
+  | 'APPROVED'
+  | 'REJECTED';
+export type BorrowItemStatus =
+  | 'BORROWED'
+  | 'OVERDUE'
+  | 'RETURNED'
+  | 'DAMAGED'
+  | 'LOST';
+export type PolicyTargetGroup =
+  | 'PRIMARY_STUDENT'
+  | 'SECONDARY_STUDENT'
+  | 'TEACHER';
+export type NotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR';
+
 export interface AuthUser {
-  id: number;
+  id: string;
+  username: string;
   email: string;
-  name: string;
-  role: string;
-  readerId?: string;
-  readerCard?: string;
-  readerType?: string;
-  accessToken?: string;
+  fullName: string;
+  avatarUrl?: string | null;
+  status: AccountStatus;
+  roles: string[];
+  permissions: string[];
+  userKind: 'STAFF' | 'TEACHER' | 'STUDENT';
+  studentCode?: string | null;
+  teacherCode?: string | null;
+  cardNumber?: string | null;
+  cardStatus?: ReaderCardStatus | null;
+  className?: string | null;
+  gradeLevel?: number | null;
+  educationLevel?: EducationLevel | null;
+  academicYearName?: string | null;
+  department?: string | null;
 }
 
-export interface StaffUser {
-  id: number;
-  name: string;
+export interface LoginResponse {
+  accessToken: string;
+  user: AuthUser;
+}
+
+export interface UserRecord {
+  id: string;
+  username: string;
   email: string;
-  role: string;
-  roleEnum?: string;
-  createdLoansCount: number;
+  fullName: string;
+  avatarUrl?: string | null;
+  status: AccountStatus;
+  lastLoginAt?: string | null;
   createdAt: string;
+  roles: string[];
+  roleNames: string[];
+  studentCode?: string | null;
+  teacherCode?: string | null;
 }
 
-export interface Book {
+export interface RoleRecord {
+  id: string;
   code: string;
-  cover?: string | null;
-  title: string;
-  author: string;
-  category: string;
-  isbn?: string | null;
-  publishYear?: number | null;
+  name: string;
   description?: string | null;
-  status: string;
-  statusEnum?: string;
-  expectedReturnDate?: string | null;
-  supplierId?: string | null;
-  supplierName?: string | null;
-  createdAt?: string;
-  updatedAt?: string;
-  loanHistory?: Array<{
-    loanId: string;
-    readerId?: string;
-    readerName: string;
-    date?: string;
-    due?: string;
-    status: string;
-  }>;
-  reservations?: Array<{
-    id: string;
-    readerName: string;
-    email: string;
-    status: string;
-    date: string;
-  }>;
+  isSystem: boolean;
+  userCount: number;
+  permissions: string[];
 }
 
-export interface Reader {
+export interface PermissionRecord {
+  id: string;
+  code: string;
+  module: string;
+  description?: string | null;
+}
+
+export interface AcademicYearRecord {
+  id: string;
+  code: string;
+  name: string;
+  startDate: string;
+  endDate: string;
+  isActive: boolean;
+  _count?: { classes: number };
+}
+
+export interface SchoolClassRecord {
+  id: string;
+  academicYearId: string;
+  name: string;
+  gradeLevel: number;
+  educationLevel: EducationLevel;
+  academicYear: AcademicYearRecord;
+  homeroomTeacher?: { user: { fullName: string } } | null;
+  _count?: { students: number };
+}
+
+export interface StudentRecord {
+  id: string;
+  userId: string;
+  schoolClassId: string;
+  studentCode: string;
+  libraryCardNumber: string;
+  cardStatus: ReaderCardStatus;
+  dateOfBirth?: string | null;
+  gender?: string | null;
+  guardianName?: string | null;
+  guardianPhone?: string | null;
+  user: {
+    id: string;
+    username: string;
+    email: string;
+    fullName: string;
+    status: AccountStatus;
+  };
+  schoolClass: SchoolClassRecord;
+}
+
+export interface TeacherRecord {
+  id: string;
+  userId: string;
+  teacherCode: string;
+  libraryCardNumber: string;
+  department?: string | null;
+  phone?: string | null;
+  cardStatus: ReaderCardStatus;
+  user: {
+    id: string;
+    username: string;
+    email: string;
+    fullName: string;
+    status: AccountStatus;
+  };
+  homeroomClasses?: Array<{ id: string; name: string }>;
+}
+
+export interface LibraryPolicyRecord {
+  id: string;
+  targetGroup: PolicyTargetGroup;
+  targetGroupLabel: string;
+  maxConcurrentBooks: number;
+  defaultLoanDays: number;
+  maxRenewals: number;
+  renewalDays: number;
+  reservationHoldDays: number;
+  allowOverdueRenewal: boolean;
+  damageCompensationRate: number;
+  isActive: boolean;
+  updatedAt: string;
+}
+
+export interface CategoryRecord {
+  id: string;
+  code: string;
+  name: string;
+  description?: string | null;
+  _count?: { books: number };
+}
+
+export interface AuthorRecord {
   id: string;
   name: string;
-  card: string;
-  phone: string;
-  email: string;
-  type: string;
-  typeEnum?: string;
-  status: string;
-  statusEnum?: string;
-  maxConcurrentBooks?: number;
-  defaultLoanDays?: number;
-  currentlyBorrowedBooks?: number;
-  unpaidFinesTotal?: number;
-  loans?: Array<{
-    id: string;
-    date: string;
-    due: string;
-    returnDate?: string | null;
-    status: string;
-    books: string[];
-    bookTitles?: string[];
-  }>;
-  fines?: Array<{
-    id: string;
-    loanId?: string | null;
-    amount: number;
-    reason: string;
-    status: string;
-    date: string;
-  }>;
+  nationality?: string | null;
+  biography?: string | null;
+  _count?: { bookAuthors: number };
 }
 
-export interface LoanBookDetail {
-  code: string;
-  title: string;
-  author: string;
-  cover?: string | null;
-  returned?: boolean;
-  returnedAt?: string | null;
-}
-
-export interface Loan {
+export interface PublisherRecord {
   id: string;
-  readerId: string;
-  readerName: string;
-  readerType?: string;
-  date: string;
-  due: string;
+  name: string;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  _count?: { books: number };
+}
+
+export interface CatalogBook {
+  id: string;
+  isbn?: string | null;
+  title: string;
+  subtitle?: string | null;
+  categoryId: string;
+  categoryName: string;
+  publisherId?: string | null;
+  publisherName?: string | null;
+  publishYear?: number | null;
+  language: string;
+  pageCount?: number | null;
+  recommendedGradeMin?: number | null;
+  recommendedGradeMax?: number | null;
+  coverUrl?: string | null;
+  description?: string | null;
+  authors: Array<{ id: string; name: string }>;
+  totalCopies: number;
+  availableCopies: number;
+  reservedCopies?: number;
+  borrowedCopies?: number;
+  copies?: Array<{
+    id: string;
+    copyCode: string;
+    shelfLocation?: string | null;
+    status: BookCopyStatus;
+  }>;
+}
+
+export interface BookCopyRecord {
+  id: string;
+  bookId: string;
+  copyCode: string;
+  shelfLocation?: string | null;
+  condition: BookCopyCondition;
+  conditionLabel: string;
+  status: BookCopyStatus;
+  statusLabel: string;
+  acquiredAt?: string | null;
+  acquisitionSource?: string | null;
+  unitPrice?: number | null;
+  notes?: string | null;
+  bookTitle: string;
+  categoryName: string;
+}
+
+export interface BorrowRequestRecord {
+  id: string;
+  requestCode: string;
+  requesterUserId: string;
+  status: BorrowRequestStatus;
+  requestedAt: string;
+  reviewedAt?: string | null;
+  holdExpiresAt?: string | null;
+  rejectionReason?: string | null;
+  notes?: string | null;
+  requester: {
+    id: string;
+    fullName: string;
+    email: string;
+    studentProfile?: {
+      studentCode: string;
+      libraryCardNumber: string;
+      schoolClass: { name: string; educationLevel: EducationLevel };
+    } | null;
+    teacherProfile?: {
+      teacherCode: string;
+      libraryCardNumber: string;
+      department?: string | null;
+    } | null;
+  };
+  items: Array<{
+    id: string;
+    bookId: string;
+    quantity: number;
+    assignedCopyId?: string | null;
+    book: { id: string; title: string; coverUrl?: string | null };
+    assignedCopy?: { id: string; copyCode: string; shelfLocation?: string | null } | null;
+  }>;
+}
+
+export interface BorrowTransactionRecord {
+  id: string;
+  transactionCode: string;
+  borrowerUserId: string;
+  borrowRequestId?: string | null;
+  borrowDate: string;
+  dueDate: string;
   returnDate?: string | null;
   renewCount: number;
-  status: string;
-  statusEnum?: string;
-  overdueDays: number;
+  renewalRequestStatus: RenewalRequestStatus;
+  renewalRequestedAt?: string | null;
+  renewalReviewNote?: string | null;
+  status: BorrowTransactionStatus;
   notes?: string | null;
-  books: string[];
-  bookDetails?: LoanBookDetail[];
-  fines?: Fine[];
-  generatedFine?: Fine | null;
-  waitingReservationsCount?: number;
-}
-
-export interface Fine {
-  id: string;
-  loanId?: string | null;
-  readerId: string;
-  readerName: string;
-  amount: number;
-  reason: string;
-  status: string;
-  statusEnum?: string;
-  date: string;
-  paidAt?: string | null;
-}
-
-export interface FineCalculationResult {
-  amount: number;
-  billableDays: number;
-  dailyRate: number;
-  damageFee: number;
-  strategyName: string;
-  reason: string;
-  overdueDays?: number;
-  bookCount?: number;
-  loanId?: string;
-  readerName?: string;
-}
-
-export interface Reservation {
-  id: string;
-  bookCode: string;
-  bookTitle?: string;
-  bookStatus?: string;
-  readerId?: string | null;
-  readerName: string;
-  email: string;
-  phone?: string | null;
-  notifyMethod?: string;
-  notes?: string | null;
-  status: string;
-  statusEnum?: string;
-  date: string;
-}
-
-export interface Supplier {
-  id: string;
-  name: string;
-  contact: string;
-  phone: string;
-  email: string;
-  books: number;
-  linkedBookCount?: number;
-  status: string;
-  suppliedBooks?: Array<{
-    code: string;
-    title: string;
-    author: string;
-    category: string;
-    status: string;
+  borrower: {
+    id: string;
+    fullName: string;
+    email: string;
+    studentProfile?: {
+      studentCode: string;
+      libraryCardNumber: string;
+      schoolClass: { name: string; educationLevel: EducationLevel };
+    } | null;
+    teacherProfile?: {
+      teacherCode: string;
+      libraryCardNumber: string;
+      department?: string | null;
+    } | null;
+  };
+  policy: {
+    targetGroup: PolicyTargetGroup;
+    maxRenewals: number;
+    renewalDays: number;
+  };
+  items: Array<{
+    id: string;
+    bookCopyId: string;
+    status: BorrowItemStatus;
+    returnedAt?: string | null;
+    returnCondition?: BookCopyCondition | null;
+    violationNote?: string | null;
+    compensationAmount?: number | null;
+    bookCopy: {
+      id: string;
+      copyCode: string;
+      shelfLocation?: string | null;
+      book: { id: string; title: string; coverUrl?: string | null };
+    };
   }>;
 }
 
 export interface NotificationItem {
   id: string;
+  type: NotificationType;
+  eventType: string;
   title: string;
   message: string;
-  type: 'info' | 'success' | 'warning' | 'error';
+  referenceType?: string | null;
+  referenceId?: string | null;
   isRead: boolean;
-  date: string;
+  readAt?: string | null;
+  createdAt: string;
+}
+
+export interface ReportOverview {
+  kpis: {
+    totalTitles: number;
+    totalCopies: number;
+    availableCopies: number;
+    reservedCopies: number;
+    borrowedCopies: number;
+    damagedCopies: number;
+    lostCopies: number;
+    activeStudents: number;
+    activeTeachers: number;
+    pendingRequests: number;
+    pendingRenewals: number;
+    activeBorrowedTransactions: number;
+    overdueTransactions: number;
+  };
+  categories: Array<{ name: string; bookCount: number }>;
+  topBooks: Array<{ bookId: string; title: string; category: string; borrowCount: number }>;
+  overdueList: Array<{
+    id: string;
+    transactionCode: string;
+    dueDate: string;
+    borrowerName: string;
+    borrowerClass?: string | null;
+    borrowerGroup: string;
+    contactPhone?: string | null;
+    titles: string[];
+  }>;
 }
 
 export interface AuditLogItem {
   id: string;
+  actorUserId?: string | null;
+  actorEmail?: string | null;
   action: string;
-  details: string;
-  user: string;
-  email?: string;
-  date: string;
-}
-
-export interface ReportSummary {
-  books: number;
-  readers: number;
-  loans: number;
-  activeLoans: number;
-  overdueLoans: number;
-  pendingReservations?: number;
-  fines: number;
-  unpaidFines: number;
-  bookStatus: {
-    available: number;
-    borrowed: number;
-    maintenance: number;
-  };
-  categories: Array<{ name: string; count: number }>;
-  topBooks?: Array<{
-    code: string;
-    title: string;
-    author: string;
-    borrowCount: number;
-  }>;
-  topReaders?: Array<{
-    id: string;
-    name: string;
-    card: string;
-    loanCount: number;
-  }>;
-  overdueList?: Array<{
-    id: string;
-    readerId: string;
-    readerName: string;
-    due: string;
-    overdueDays: number;
-    bookCount: number;
-  }>;
-}
-
-export interface MonthlyLoansReport {
-  months: string[];
-  values: number[];
+  entityType: string;
+  entityId?: string | null;
+  oldValues?: Record<string, unknown> | null;
+  newValues?: Record<string, unknown> | null;
+  createdAt: string;
+  actorUser?: { id: string; fullName: string; email: string } | null;
 }

@@ -2,24 +2,21 @@
 
 import { useEffect } from 'react';
 import { useRouter } from 'next/navigation';
+import { useAuth } from '@/context/AuthContext';
 
 export default function HomePage() {
   const router = useRouter();
+  const { user, loading, getHomeRoute } = useAuth();
 
   useEffect(() => {
-    const token = localStorage.getItem('lms_token');
-    const rawUser = localStorage.getItem('lms_user');
-    if (!token || !rawUser) {
-      router.replace('/login');
-      return;
+    if (!loading) {
+      router.replace(getHomeRoute(user));
     }
-    try {
-      const user = JSON.parse(rawUser);
-      router.replace(user?.role === 'reader' ? '/portal' : '/dashboard');
-    } catch {
-      router.replace('/login');
-    }
-  }, [router]);
+  }, [loading, user, router, getHomeRoute]);
 
-  return null;
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 text-sm text-slate-500">
+      Đang điều hướng vào hệ thống Thư viện Trường học...
+    </div>
+  );
 }

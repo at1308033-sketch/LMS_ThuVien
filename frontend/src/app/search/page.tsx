@@ -1,151 +1,252 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import Link from 'next/link';
-import { Search, BookOpen, BookmarkPlus } from 'lucide-react';
+import { BookPlus, CheckCircle2, Search as SearchIcon } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { StatusBadge } from '@/components/StatusBadge';
-import { api } from '@/services/api';
-import type { Book } from '@/types/lms';
+import { useAuth } from '@/context/AuthContext';
+import { useToast } from '@/context/ToastContext';
+import { api, getErrorMessage } from '@/services/api';
+import type { CatalogBook, CategoryRecord } from '@/types/lms';
 
-export default function SearchDocumentPage() {
-  const [books, setBooks] = useState<Book[]>([]);
+export default function SearchCatalogPage() {
+  const { user, hasPermission } = useAuth();
+  const { showToast } = useToast();
+  const [books, setBooks] = useState<CatalogBook[]>([]);
+  const [categories, setCategories] = useState<CategoryRecord[]>([]);
   const [q, setQ] = useState('');
-  const [category, setCategory] = useState('Tất cả');
-  const [status, setStatus] = useState('Tất cả');
+  const [categoryId, setCategoryId] = useState('');
+  const [gradeLevel, setGradeLevel] = useState('');
+  const [availableOnly, setAvailableOnly] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [requestingId, setRequestingId] = useState<string | null>(null);
 
-  const runSearch = () => {
+  const canBorrowRequest = hasPermission('borrow-request:create');
+  const isPrimary = user?.roles.includes('STUDENT') && user.educationLevel === 'PRIMARY';
+
+  const loadBooks = async (overrideGrade?: string) => {
     setLoading(true);
-    api
-      .getBooks({
+    try {
+      const g = overrideGrade !== undefined ? overrideGrade : gradeLevel;
+      const res = await api.searchBooks({
         q: q || undefined,
-        category: category !== 'Tất cả' ? category : undefined,
-        status: status !== 'Tất cả' ? status : undefined,
-      })
-      .then(setBooks)
-      .finally(() => setLoading(false));
+        categoryId: categoryId || undefined,
+        gradeLevel: g ? Number(g) : undefined,
+        availableOnly: availableOnly || undefined,
+        limit: 40,
+      });
+      setBooks(res.items);
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setLoading(false);
+    }
   };
 
   useEffect(() => {
-    runSearch();
-  }, [category, status]);
+    Promise.all([
+      api.getCategories(),
+      api.searchBooks({ limit: 40 }),
+    ])
+      .then(([cats, catalog]) => {
+        setCategories(cats);
+        setBooks(catalog.items);
+      })
+      .catch((err) => showToast(getErrorMessage(err), 'error'))
+      .finally(() => setLoading(false));
+  }, []);
+
+  const handleRequestBorrow = async (book: CatalogBook) => {
+    setRequestingId(book.id);
+    try {
+      await api.createBorrowRequest([book.id], `Đặt mượn đầu sách: ${book.title}`);
+      showToast(`Đã gửi yêu cầu mượn "${book.title}". Chờ thủ thư duyệt!`, 'success');
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    } finally {
+      setRequestingId(null);
+    }
+  };
 
   return (
     <AppShell
-      title="Tra cứu tài liệu"
-      subtitle="Tìm kiếm nhanh sách trong thư viện theo từ khóa, thể loại và tình trạng sẵn sàng"
+      title={isPrimary ? 'Kho sách hay cho em' : 'Tra cứu danh mục sách'}
+      subtitle={
+        isPrimary
+          ? 'Chọn cuốn sách em thích và bấm Mượn sách để nhờ thầy/cô thủ thư giữ chỗ'
+          : 'Tìm kiếm theo nhan đề, tác giả, thể loại, khối lớp khuyến nghị và kiểm tra bản sao sẵn sàng'
+      }
+      requiredPermissions={['catalog:read']}
     >
       <div className="space-y-6">
+        {/* Search & Filters */}
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            runSearch();
+            loadBooks();
           }}
-          className="card-surface p-5 grid md:grid-cols-12 gap-3"
+          className={`card-surface p-4 grid gap-3 ${
+            isPrimary ? 'md:grid-cols-3' : 'md:grid-cols-5'
+          }`}
         >
-          <div className="md:col-span-6 relative">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <div className="relative md:col-span-2">
+            <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder="Nhập tên sách, tác giả, mã sách..."
-              className="input-field pl-11"
+              placeholder={
+                isPrimary
+                  ? 'Tìm tên sách hoặc tên tác giả...'
+                  : 'Tìm theo nhan đề, tác giả, ISBN...'
+              }
+              className="input-field !pl-10"
             />
           </div>
+
           <select
-            value={category}
-            onChange={(e) => setCategory(e.target.value)}
-            className="input-field md:col-span-2"
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+            className="input-field"
           >
-            <option value="Tất cả">Mọi thể loại</option>
-            <option value="Kỹ thuật">Kỹ thuật</option>
-            <option value="Khoa học">Khoa học</option>
-            <option value="Văn học">Văn học</option>
-            <option value="Lịch sử">Lịch sử</option>
-            <option value="Nghệ thuật">Nghệ thuật</option>
-            <option value="Ngoại ngữ">Ngoại ngữ</option>
-            <option value="Kỹ năng mềm">Kỹ năng mềm</option>
+            <option value="">Tất cả thể loại</option>
+            {categories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+              </option>
+            ))}
           </select>
-          <select
-            value={status}
-            onChange={(e) => setStatus(e.target.value)}
-            className="input-field md:col-span-2"
-          >
-            <option value="Tất cả">Mọi trạng thái</option>
-            <option value="Sẵn sàng">Sẵn sàng</option>
-            <option value="Đang mượn">Đang mượn</option>
-            <option value="Bảo trì">Bảo trì</option>
-          </select>
-          <button type="submit" className="btn-primary md:col-span-2">
-            Tìm kiếm
-          </button>
+
+          {!isPrimary && (
+            <select
+              value={gradeLevel}
+              onChange={(e) => setGradeLevel(e.target.value)}
+              className="input-field"
+            >
+              <option value="">Tất cả khối lớp (1-9)</option>
+              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
+                <option key={g} value={g}>
+                  Khối {g} ({g <= 5 ? 'Tiểu học' : 'THCS'})
+                </option>
+              ))}
+            </select>
+          )}
+
+          <div className="flex items-center gap-2">
+            {!isPrimary && (
+              <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer shrink-0">
+                <input
+                  type="checkbox"
+                  checked={availableOnly}
+                  onChange={(e) => setAvailableOnly(e.target.checked)}
+                  className="rounded border-slate-300"
+                />
+                Còn sách
+              </label>
+            )}
+            <button type="submit" className="btn-primary w-full justify-center">
+              Tìm kiếm
+            </button>
+          </div>
         </form>
 
+        {/* Results */}
         {loading ? (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {[1, 2, 3, 4, 5, 6].map((i) => (
-              <div key={i} className="card-surface h-40 animate-pulse bg-slate-100" />
-            ))}
+          <div className="card-surface p-10 text-center text-sm text-slate-500">
+            Đang tìm kiếm sách trong thư viện...
           </div>
         ) : books.length === 0 ? (
-          <div className="card-surface p-10 text-center text-slate-400">
-            Không tìm thấy tài liệu phù hợp với bộ lọc hiện tại.
+          <div className="card-surface p-10 text-center text-sm text-slate-500">
+            Không tìm thấy đầu sách phù hợp với từ khóa hiện tại.
           </div>
         ) : (
-          <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {books.map((book) => (
-              <div
-                key={book.code}
-                className="card-surface p-4 flex gap-4 hover:border-blue-300 transition"
-              >
-                <div className="w-20 h-28 rounded-xl bg-slate-100 border border-slate-200 overflow-hidden shrink-0 flex items-center justify-center">
-                  {book.cover ? (
-                    <img
-                      src={book.cover}
-                      alt={book.title}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <BookOpen className="w-6 h-6 text-slate-300" />
-                  )}
-                </div>
-                <div className="flex-1 min-w-0 flex flex-col justify-between">
+          <div
+            className={`grid gap-5 ${
+              isPrimary
+                ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
+                : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
+            }`}
+          >
+            {books.map((book) => {
+              const hasAvailable = book.availableCopies > 0;
+              return (
+                <div
+                  key={book.id}
+                  className={`card-surface overflow-hidden flex flex-col justify-between transition hover:shadow-md ${
+                    isPrimary ? 'border-2 border-sky-100' : ''
+                  }`}
+                >
                   <div>
-                    <div className="flex items-center justify-between gap-2 mb-1">
-                      <span className="font-mono text-[11px] font-bold text-slate-500">
-                        {book.code}
+                    <div className="h-44 bg-slate-100 relative overflow-hidden">
+                      {book.coverUrl ? (
+                        <img
+                          src={book.coverUrl}
+                          alt={book.title}
+                          className="w-full h-full object-cover"
+                        />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center text-xs text-slate-400">
+                          Chưa có ảnh bìa
+                        </div>
+                      )}
+                      <span
+                        className={`absolute top-2.5 right-2.5 px-2.5 py-1 rounded-full text-xs font-bold shadow-sm ${
+                          hasAvailable
+                            ? 'bg-emerald-600 text-white'
+                            : 'bg-rose-600 text-white'
+                        }`}
+                      >
+                        {hasAvailable
+                          ? `Còn ${book.availableCopies} cuốn`
+                          : 'Tạm hết bản sao'}
                       </span>
-                      <StatusBadge status={book.status} />
                     </div>
-                    <Link
-                      href={`/catalog/${encodeURIComponent(book.code)}`}
-                      className="text-sm font-bold text-slate-900 hover:text-blue-600 line-clamp-2"
-                    >
-                      {book.title}
-                    </Link>
-                    <p className="text-xs text-slate-500 truncate mt-0.5">
-                      {book.author}
-                    </p>
-                    {book.status === 'Đang mượn' && book.expectedReturnDate && (
-                      <p className="text-[11px] font-semibold text-amber-700 mt-1">
-                        Dự kiến trả: {book.expectedReturnDate}
+
+                    <div className="p-4 space-y-2">
+                      <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
+                        {book.categoryName}
+                      </span>
+                      <h3
+                        className={`font-bold text-slate-900 line-clamp-2 ${
+                          isPrimary ? 'text-base' : 'text-sm'
+                        }`}
+                      >
+                        {book.title}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Tác giả: {book.authors.map((a) => a.name).join(', ')}
                       </p>
+                      {(book.recommendedGradeMin || book.recommendedGradeMax) && (
+                        <p className="text-[11px] text-slate-500">
+                          Phù hợp: Khối {book.recommendedGradeMin ?? 1} -{' '}
+                          {book.recommendedGradeMax ?? 9}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="px-4 pb-4 pt-2 border-t border-slate-100 flex items-center justify-between gap-2">
+                    <span className="text-xs text-slate-500">
+                      Tổng kho: {book.totalCopies} bản
+                    </span>
+                    {canBorrowRequest ? (
+                      <button
+                        type="button"
+                        disabled={!hasAvailable || requestingId === book.id}
+                        onClick={() => handleRequestBorrow(book)}
+                        className="btn-primary !py-2 !px-3 text-xs"
+                      >
+                        <BookPlus className="w-3.5 h-3.5" />
+                        {requestingId === book.id ? 'Đang gửi...' : 'Gửi yêu cầu mượn'}
+                      </button>
+                    ) : (
+                      <span className="inline-flex items-center gap-1 text-xs text-emerald-700 font-medium">
+                        <CheckCircle2 className="w-3.5 h-3.5" /> Sẵn sàng: {book.availableCopies}
+                      </span>
                     )}
                   </div>
-                  <div className="flex items-center justify-between pt-2">
-                    <span className="text-[11px] text-slate-500">{book.category}</span>
-                    <Link
-                      href={`/catalog/${encodeURIComponent(book.code)}/reserve`}
-                      className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
-                    >
-                      <BookmarkPlus className="w-3.5 h-3.5" /> Đặt trước
-                    </Link>
-                  </div>
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

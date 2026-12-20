@@ -1,85 +1,80 @@
 'use client';
 
 import React, { useState } from 'react';
-import { KeyRound } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
+import { useToast } from '@/context/ToastContext';
 
 export default function ChangePasswordPage() {
   const { showToast } = useToast();
-  const [current, setCurrent] = useState('');
-  const [newPass, setNewPass] = useState('');
-  const [confirmPass, setConfirmPass] = useState('');
+  const [currentPassword, setCurrentPassword] = useState('');
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [saving, setSaving] = useState(false);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (newPass !== confirmPass) {
-      showToast('Mật khẩu xác nhận không khớp', 'warning');
+    if (newPassword !== confirmPassword) {
+      showToast('Mật khẩu xác nhận không khớp', 'error');
       return;
     }
     setSaving(true);
     try {
-      await api.changePassword(current, newPass);
-      showToast('Đổi mật khẩu thành công!', 'success');
-      setCurrent('');
-      setNewPass('');
-      setConfirmPass('');
+      const res = await api.changePassword(currentPassword, newPassword);
+      showToast(res.message, 'success');
+      setCurrentPassword('');
+      setNewPassword('');
+      setConfirmPassword('');
     } catch (err) {
-      showToast(getErrorMessage(err, 'Không thể đổi mật khẩu'), 'error');
+      showToast(getErrorMessage(err), 'error');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <AppShell
-      title="Đổi mật khẩu"
-      subtitle="Cập nhật mật khẩu bảo vệ tài khoản của bạn"
-    >
-      <div className="max-w-lg mx-auto card-surface p-6">
+    <AppShell title="Đổi mật khẩu" subtitle="Bảo mật tài khoản cá nhân">
+      <div className="max-w-lg card-surface p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Mật khẩu hiện tại *
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Mật khẩu hiện tại
             </label>
             <input
               type="password"
               required
-              value={current}
-              onChange={(e) => setCurrent(e.target.value)}
+              value={currentPassword}
+              onChange={(e) => setCurrentPassword(e.target.value)}
               className="input-field"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Mật khẩu mới (tối thiểu 6 ký tự) *
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Mật khẩu mới
             </label>
             <input
               type="password"
               required
               minLength={6}
-              value={newPass}
-              onChange={(e) => setNewPass(e.target.value)}
+              value={newPassword}
+              onChange={(e) => setNewPassword(e.target.value)}
               className="input-field"
             />
           </div>
           <div>
-            <label className="block text-xs font-semibold text-slate-700 mb-1">
-              Xác nhận mật khẩu mới *
+            <label className="block text-xs font-semibold text-slate-700 mb-1.5">
+              Xác nhận mật khẩu mới
             </label>
             <input
               type="password"
               required
               minLength={6}
-              value={confirmPass}
-              onChange={(e) => setConfirmPass(e.target.value)}
+              value={confirmPassword}
+              onChange={(e) => setConfirmPassword(e.target.value)}
               className="input-field"
             />
           </div>
-          <button type="submit" disabled={saving} className="btn-primary w-full py-3">
-            <KeyRound className="w-4 h-4" />
+          <button type="submit" disabled={saving} className="btn-primary">
             {saving ? 'Đang cập nhật...' : 'Cập nhật mật khẩu'}
           </button>
         </form>
