@@ -65,8 +65,8 @@ export default function CatalogBookDetailPage() {
               </p>
               <p className="text-xs text-slate-500">
                 ISBN: <span className="font-mono">{book.isbn ?? '-'}</span> · Năm XB:{' '}
-                {book.publishYear ?? '-'} · Khối khuyến nghị: {book.recommendedGradeMin ?? 1} -{' '}
-                {book.recommendedGradeMax ?? 9}
+                {book.publishYear ?? '-'} · Khối khuyến nghị: {book.recommendedGradeMin ?? 10} -{' '}
+                {book.recommendedGradeMax ?? 12}
               </p>
               <p className="text-sm text-slate-700">{book.description ?? 'Chưa có mô tả.'}</p>
               <div className="pt-2 flex gap-4 text-sm">

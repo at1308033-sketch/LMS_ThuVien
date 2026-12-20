@@ -9,7 +9,7 @@ import { api, getErrorMessage } from '@/services/api';
 import type { CatalogBook, CategoryRecord } from '@/types/lms';
 
 export default function SearchCatalogPage() {
-  const { user, hasPermission } = useAuth();
+  const { hasPermission } = useAuth();
   const { showToast } = useToast();
   const [books, setBooks] = useState<CatalogBook[]>([]);
   const [categories, setCategories] = useState<CategoryRecord[]>([]);
@@ -21,7 +21,6 @@ export default function SearchCatalogPage() {
   const [requestingId, setRequestingId] = useState<string | null>(null);
 
   const canBorrowRequest = hasPermission('borrow-request:create');
-  const isPrimary = user?.roles.includes('STUDENT') && user.educationLevel === 'PRIMARY';
 
   const loadBooks = async (overrideGrade?: string) => {
     setLoading(true);
@@ -69,12 +68,8 @@ export default function SearchCatalogPage() {
 
   return (
     <AppShell
-      title={isPrimary ? 'Kho sách hay cho em' : 'Tra cứu danh mục sách'}
-      subtitle={
-        isPrimary
-          ? 'Chọn cuốn sách em thích và bấm Mượn sách để nhờ thầy/cô thủ thư giữ chỗ'
-          : 'Tìm kiếm theo nhan đề, tác giả, thể loại, khối lớp khuyến nghị và kiểm tra bản sao sẵn sàng'
-      }
+      title="Tra cứu danh mục sách THPT"
+      subtitle="Tìm kiếm theo nhan đề, tác giả, thể loại, khối lớp THPT khuyến nghị (10 - 12) và kiểm tra bản sao sẵn sàng"
       requiredPermissions={['catalog:read']}
     >
       <div className="space-y-6">
@@ -84,9 +79,7 @@ export default function SearchCatalogPage() {
             e.preventDefault();
             loadBooks();
           }}
-          className={`card-surface p-4 grid gap-3 ${
-            isPrimary ? 'md:grid-cols-3' : 'md:grid-cols-5'
-          }`}
+          className="card-surface p-4 grid gap-3 md:grid-cols-5"
         >
           <div className="relative md:col-span-2">
             <SearchIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -94,11 +87,7 @@ export default function SearchCatalogPage() {
               type="text"
               value={q}
               onChange={(e) => setQ(e.target.value)}
-              placeholder={
-                isPrimary
-                  ? 'Tìm tên sách hoặc tên tác giả...'
-                  : 'Tìm theo nhan đề, tác giả, ISBN...'
-              }
+              placeholder="Tìm theo nhan đề, tác giả, ISBN..."
               className="input-field !pl-10"
             />
           </div>
@@ -116,33 +105,29 @@ export default function SearchCatalogPage() {
             ))}
           </select>
 
-          {!isPrimary && (
-            <select
-              value={gradeLevel}
-              onChange={(e) => setGradeLevel(e.target.value)}
-              className="input-field"
-            >
-              <option value="">Tất cả khối lớp (1-9)</option>
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
-                <option key={g} value={g}>
-                  Khối {g} ({g <= 5 ? 'Tiểu học' : 'THCS'})
-                </option>
-              ))}
-            </select>
-          )}
+          <select
+            value={gradeLevel}
+            onChange={(e) => setGradeLevel(e.target.value)}
+            className="input-field"
+          >
+            <option value="">Tất cả khối THPT (10-12)</option>
+            {[10, 11, 12].map((g) => (
+              <option key={g} value={g}>
+                Khối {g} THPT
+              </option>
+            ))}
+          </select>
 
           <div className="flex items-center gap-2">
-            {!isPrimary && (
-              <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer shrink-0">
-                <input
-                  type="checkbox"
-                  checked={availableOnly}
-                  onChange={(e) => setAvailableOnly(e.target.checked)}
-                  className="rounded border-slate-300"
-                />
-                Còn sách
-              </label>
-            )}
+            <label className="flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer shrink-0">
+              <input
+                type="checkbox"
+                checked={availableOnly}
+                onChange={(e) => setAvailableOnly(e.target.checked)}
+                className="rounded border-slate-300"
+              />
+              Còn sách
+            </label>
             <button type="submit" className="btn-primary w-full justify-center">
               Tìm kiếm
             </button>
@@ -159,21 +144,13 @@ export default function SearchCatalogPage() {
             Không tìm thấy đầu sách phù hợp với từ khóa hiện tại.
           </div>
         ) : (
-          <div
-            className={`grid gap-5 ${
-              isPrimary
-                ? 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3'
-                : 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4'
-            }`}
-          >
+          <div className="grid gap-5 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {books.map((book) => {
               const hasAvailable = book.availableCopies > 0;
               return (
                 <div
                   key={book.id}
-                  className={`card-surface overflow-hidden flex flex-col justify-between transition hover:shadow-md ${
-                    isPrimary ? 'border-2 border-sky-100' : ''
-                  }`}
+                  className="card-surface overflow-hidden flex flex-col justify-between transition hover:shadow-md"
                 >
                   <div>
                     <div className="h-44 bg-slate-100 relative overflow-hidden">
@@ -205,11 +182,7 @@ export default function SearchCatalogPage() {
                       <span className="inline-block text-[11px] font-semibold px-2 py-0.5 rounded-md bg-blue-50 text-blue-700">
                         {book.categoryName}
                       </span>
-                      <h3
-                        className={`font-bold text-slate-900 line-clamp-2 ${
-                          isPrimary ? 'text-base' : 'text-sm'
-                        }`}
-                      >
+                      <h3 className="font-bold text-slate-900 line-clamp-2 text-sm">
                         {book.title}
                       </h3>
                       <p className="text-xs text-slate-500">
@@ -217,8 +190,8 @@ export default function SearchCatalogPage() {
                       </p>
                       {(book.recommendedGradeMin || book.recommendedGradeMax) && (
                         <p className="text-[11px] text-slate-500">
-                          Phù hợp: Khối {book.recommendedGradeMin ?? 1} -{' '}
-                          {book.recommendedGradeMax ?? 9}
+                          Phù hợp: Khối {book.recommendedGradeMin ?? 10} -{' '}
+                          {book.recommendedGradeMax ?? 12}
                         </p>
                       )}
                     </div>

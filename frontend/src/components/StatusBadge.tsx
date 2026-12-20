@@ -23,8 +23,8 @@ const STATUS_LABELS: Record<string, { label: string; cls: string }> = {
   EXPIRED: { label: 'Hết hạn thẻ', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
   GOOD: { label: 'Tốt', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   WORN: { label: 'Cũ nhẹ', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-  PRIMARY: { label: 'Tiểu học (Khối 1-5)', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-  SECONDARY: { label: 'THCS (Khối 6-9)', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+  STUDENT: { label: 'Học sinh THPT', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+  TEACHER: { label: 'Giáo viên', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
 };
 
 export function StatusBadge({ status }: StatusBadgeProps) {

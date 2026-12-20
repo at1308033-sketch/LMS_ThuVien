@@ -159,7 +159,7 @@ export const api = {
   }) => unwrap<AcademicYearRecord>(client.post('/academic/years', payload)),
   activateAcademicYear: (id: string) =>
     unwrap<AcademicYearRecord>(client.patch(`/academic/years/${id}/activate`)),
-  getClasses: (params?: { academicYearId?: string; educationLevel?: string }) =>
+  getClasses: (params?: { academicYearId?: string }) =>
     unwrap<SchoolClassRecord[]>(client.get('/academic/classes', { params })),
   createClass: (payload: {
     academicYearId: string;
@@ -170,7 +170,6 @@ export const api = {
   getStudents: (params?: {
     q?: string;
     schoolClassId?: string;
-    educationLevel?: string;
   }) => unwrap<StudentRecord[]>(client.get('/academic/students', { params })),
   createStudent: (payload: Record<string, unknown>) =>
     unwrap<StudentRecord>(client.post('/academic/students', payload)),

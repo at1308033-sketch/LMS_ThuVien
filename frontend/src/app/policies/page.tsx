@@ -58,7 +58,7 @@ export default function PoliciesPage() {
   return (
     <AppShell
       title="Cấu hình Chính sách Thư viện"
-      subtitle="Hạn mức mượn, số ngày mượn, gia hạn, giữ chỗ và tỷ lệ bồi thường theo từng cấp (BR-08)"
+      subtitle="Hạn mức mượn, số ngày mượn, gia hạn, giữ chỗ và tỷ lệ bồi thường theo đối tượng THPT (BR-08)"
       requiredPermissions={['policy:manage']}
     >
       {loading ? (
@@ -66,7 +66,7 @@ export default function PoliciesPage() {
           Đang tải chính sách thư viện...
         </div>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-3">
+        <div className="grid gap-6 lg:grid-cols-2">
           {policies.map((p) => (
             <div key={p.id} className="card-surface p-6 space-y-4">
               <div>

@@ -121,7 +121,7 @@ export default function ReportsPage() {
                     <tr>
                       <th className="py-2 pr-4">Mã phiếu</th>
                       <th className="py-2 pr-4">Họ tên</th>
-                      <th className="py-2 pr-4">Cấp / Lớp</th>
+                      <th className="py-2 pr-4">Đối tượng / Lớp</th>
                       <th className="py-2 pr-4">Sách quá hạn</th>
                       <th className="py-2">Hạn trả</th>
                     </tr>

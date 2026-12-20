@@ -46,7 +46,7 @@ export default function DashboardPage() {
 
   return (
     <AppShell
-      title="Tổng quan Thư viện Trường học"
+      title="Tổng quan Thư viện Trường THPT"
       subtitle="Theo dõi đầu sách, từng bản sao vật lý, lưu thông mượn trả và tình trạng quá hạn"
       requiredPermissions={['report:read']}
       actions={

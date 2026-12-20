@@ -29,8 +29,8 @@ export default function CatalogManagementPage() {
   const [publisherId, setPublisherId] = useState('');
   const [authorId, setAuthorId] = useState('');
   const [publishYear, setPublishYear] = useState('2024');
-  const [gradeMin, setGradeMin] = useState('1');
-  const [gradeMax, setGradeMax] = useState('9');
+  const [gradeMin, setGradeMin] = useState('10');
+  const [gradeMax, setGradeMax] = useState('12');
   const [description, setDescription] = useState('');
 
   const loadAll = async (keyword = q) => {
@@ -158,7 +158,7 @@ export default function CatalogManagementPage() {
                       </td>
                       <td className="py-3 px-4 text-xs">{b.categoryName}</td>
                       <td className="py-3 px-4 text-xs">
-                        Khối {b.recommendedGradeMin ?? 1} - {b.recommendedGradeMax ?? 9}
+                        Khối {b.recommendedGradeMin ?? 10} - {b.recommendedGradeMax ?? 12}
                       </td>
                       <td className="py-3 px-4 text-xs font-semibold">
                         <span className="text-emerald-700">{b.availableCopies}</span> /{' '}
@@ -270,22 +270,22 @@ export default function CatalogManagementPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Từ khối (1-9)</label>
+                  <label className="block text-xs font-semibold mb-1">Từ khối (10-12)</label>
                   <input
                     type="number"
-                    min={1}
-                    max={9}
+                    min={10}
+                    max={12}
                     value={gradeMin}
                     onChange={(e) => setGradeMin(e.target.value)}
                     className="input-field"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Đến khối (1-9)</label>
+                  <label className="block text-xs font-semibold mb-1">Đến khối (10-12)</label>
                   <input
                     type="number"
-                    min={1}
-                    max={9}
+                    min={10}
+                    max={12}
                     value={gradeMax}
                     onChange={(e) => setGradeMax(e.target.value)}
                     className="input-field"

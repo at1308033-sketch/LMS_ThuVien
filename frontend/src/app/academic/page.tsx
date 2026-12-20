@@ -25,12 +25,12 @@ export default function AcademicManagementPage() {
   const [showBulkModal, setShowBulkModal] = useState(false);
   const [bulkClassId, setBulkClassId] = useState('');
   const [bulkLines, setBulkLines] = useState(
-    'Trần Minh Anh | minhanh.4a@schoollib.vn | HS-4A-010 | 0909111001\nLê Gia Bảo | giabao.4a@schoollib.vn | HS-4A-011 | 0909111002',
+    'Trần Minh Anh | minhanh.10a1@schoollib.vn | HS-10A1-010 | 0909111001\nLê Gia Bảo | giabao.10a1@schoollib.vn | HS-10A1-011 | 0909111002',
   );
 
   const [newClassYearId, setNewClassYearId] = useState('');
   const [newClassName, setNewClassName] = useState('');
-  const [newClassGrade, setNewClassGrade] = useState('4');
+  const [newClassGrade, setNewClassGrade] = useState('10');
 
   const [stName, setStName] = useState('');
   const [stEmail, setStEmail] = useState('');
@@ -291,7 +291,7 @@ export default function AcademicManagementPage() {
                       <tr>
                         <th className="py-3 px-4">Mã HS &amp; Thẻ</th>
                         <th className="py-3 px-4">Họ tên &amp; Email</th>
-                        <th className="py-3 px-4">Lớp / Cấp học</th>
+                        <th className="py-3 px-4">Lớp / Khối THPT</th>
                         <th className="py-3 px-4">Trạng thái thẻ</th>
                         <th className="py-3 px-4">Thao tác</th>
                       </tr>
@@ -309,7 +309,9 @@ export default function AcademicManagementPage() {
                           </td>
                           <td className="py-3 px-4">
                             <span className="text-xs font-semibold mr-2">Lớp {s.schoolClass.name}</span>
-                            <StatusBadge status={s.schoolClass.educationLevel} />
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-sky-50 text-sky-700 border-sky-200">
+                              Khối {s.schoolClass.gradeLevel}
+                            </span>
                           </td>
                           <td className="py-3 px-4">
                             <StatusBadge status={s.cardStatus} />
@@ -429,22 +431,22 @@ export default function AcademicManagementPage() {
                     <input
                       type="text"
                       required
-                      placeholder="4A, 7B..."
+                      placeholder="10A1, 11A2, 12A1..."
                       value={newClassName}
                       onChange={(e) => setNewClassName(e.target.value)}
                       className="input-field"
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Khối (1-5 Tiểu học, 6-9 THCS)</label>
+                    <label className="block text-xs font-semibold mb-1">Khối THPT (10 - 12)</label>
                     <select
                       value={newClassGrade}
                       onChange={(e) => setNewClassGrade(e.target.value)}
                       className="input-field"
                     >
-                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((g) => (
+                      {[10, 11, 12].map((g) => (
                         <option key={g} value={g}>
-                          Khối {g} ({g <= 5 ? 'Tiểu học' : 'THCS'})
+                          Khối {g} THPT
                         </option>
                       ))}
                     </select>
@@ -459,7 +461,7 @@ export default function AcademicManagementPage() {
                     <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-4">Lớp</th>
-                        <th className="py-3 px-4">Khối / Cấp</th>
+                        <th className="py-3 px-4">Khối THPT</th>
                         <th className="py-3 px-4">Năm học</th>
                         <th className="py-3 px-4">Sĩ số</th>
                       </tr>
@@ -469,8 +471,9 @@ export default function AcademicManagementPage() {
                         <tr key={c.id}>
                           <td className="py-3 px-4 font-bold">{c.name}</td>
                           <td className="py-3 px-4">
-                            <span className="text-xs mr-2">Khối {c.gradeLevel}</span>
-                            <StatusBadge status={c.educationLevel} />
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-sky-50 text-sky-700 border-sky-200">
+                              Khối {c.gradeLevel} THPT
+                            </span>
                           </td>
                           <td className="py-3 px-4 text-xs">{c.academicYear.name}</td>
                           <td className="py-3 px-4 text-xs font-semibold">

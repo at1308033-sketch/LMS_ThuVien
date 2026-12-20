@@ -17,8 +17,6 @@ export default function StudentPortalPage() {
   const [transactions, setTransactions] = useState<BorrowTransactionRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const isPrimary = user?.educationLevel === 'PRIMARY';
-
   const loadData = async () => {
     setLoading(true);
     try {
@@ -66,16 +64,8 @@ export default function StudentPortalPage() {
 
   return (
     <AppShell
-      title={
-        isPrimary
-          ? `Góc đọc sách của bé ${user?.fullName ?? ''}`
-          : `Cổng Thư viện Học sinh (${user?.className ?? ''})`
-      }
-      subtitle={
-        isPrimary
-          ? `Lớp ${user?.className ?? ''} · Thẻ ${user?.cardNumber ?? ''}`
-          : `Lớp ${user?.className ?? ''} · Năm học ${user?.academicYearName ?? ''} · Thẻ ${user?.cardNumber ?? ''}`
-      }
+      title={`Cổng Thư viện Học sinh THPT (${user?.className ?? ''})`}
+      subtitle={`Lớp ${user?.className ?? ''} · Năm học ${user?.academicYearName ?? ''} · Thẻ ${user?.cardNumber ?? ''}`}
       actions={
         <Link href="/search" className="btn-primary">
           <Search className="w-4 h-4" /> Tìm &amp; Mượn sách
@@ -89,19 +79,19 @@ export default function StudentPortalPage() {
           </div>
         )}
 
-        {/* KPI Cards adapted for Primary vs Secondary */}
+        {/* KPI Cards */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-          <div className={`card-surface p-5 ${isPrimary ? 'bg-sky-50 border-sky-200' : ''}`}>
+          <div className="card-surface p-5">
             <p className="text-xs font-semibold text-slate-500">Sách đang mượn</p>
             <p className="text-3xl font-bold text-blue-700 mt-1">{activeLoans.length}</p>
           </div>
-          <div className={`card-surface p-5 ${isPrimary ? 'bg-amber-50 border-amber-200' : ''}`}>
+          <div className="card-surface p-5">
             <p className="text-xs font-semibold text-slate-500">Yêu cầu đang chờ / giữ chỗ</p>
             <p className="text-3xl font-bold text-amber-600 mt-1">
               {requests.filter((r) => r.status === 'PENDING' || r.status === 'APPROVED').length}
             </p>
           </div>
-          <div className={`card-surface p-5 ${isPrimary ? 'bg-emerald-50 border-emerald-200' : ''}`}>
+          <div className="card-surface p-5">
             <p className="text-xs font-semibold text-slate-500">Tổng lượt đã hoàn thành</p>
             <p className="text-3xl font-bold text-emerald-700 mt-1">
               {transactions.filter((t) => t.status === 'RETURNED').length}
@@ -114,7 +104,7 @@ export default function StudentPortalPage() {
           <div className="flex items-center gap-2">
             <BookOpen className="w-5 h-5 text-blue-600" />
             <h2 className="font-bold text-slate-900">
-              {isPrimary ? 'Sách em đang giữ & hạn trả' : 'Phiếu mượn đang hoạt động & Lịch sử'}
+              Phiếu mượn đang hoạt động &amp; Lịch sử
             </h2>
           </div>
 

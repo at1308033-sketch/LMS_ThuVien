@@ -10,9 +10,9 @@ import { getErrorMessage } from '@/services/api';
 const QUICK_ACCOUNTS = [
   { label: 'Quản trị viên', email: 'admin@schoollib.vn', pass: 'admin123' },
   { label: 'Thủ thư', email: 'librarian@schoollib.vn', pass: '123456' },
-  { label: 'Giáo viên', email: 'teacher.secondary@schoollib.vn', pass: '123456' },
-  { label: 'HS Tiểu học (Lớp 3A)', email: 'student.primary@schoollib.vn', pass: '123456' },
-  { label: 'HS THCS (Lớp 8A)', email: 'student.secondary@schoollib.vn', pass: '123456' },
+  { label: 'Giáo viên', email: 'teacher@schoollib.vn', pass: '123456' },
+  { label: 'Học sinh Lớp 10A1', email: 'student.10a1@schoollib.vn', pass: '123456' },
+  { label: 'Học sinh Lớp 12A1', email: 'student.12a1@schoollib.vn', pass: '123456' },
 ];
 
 export default function LoginPage() {
@@ -46,26 +46,27 @@ export default function LoginPage() {
             <BookOpen className="w-6 h-6" />
           </div>
           <div>
-            <h1 className="font-bold text-lg">Thư viện Trường Tiểu học & THCS</h1>
+            <h1 className="font-bold text-lg">Thư viện Trường THPT</h1>
             <p className="text-xs text-slate-400">
-              Hệ thống Quản lý Thư viện Trường học
+              Hệ thống Quản lý Thư viện Trung học Phổ thông
             </p>
           </div>
         </div>
 
         <div className="relative space-y-5 max-w-md">
           <h2 className="text-4xl font-bold leading-tight">
-            Đồng hành cùng văn hóa đọc từ bậc Tiểu học đến THCS.
+            Đồng hành cùng văn hóa đọc và học tập bậc THPT.
           </h2>
           <p className="text-slate-300 text-sm leading-relaxed">
             Hỗ trợ 4 vai trò đăng nhập thống nhất: Quản trị viên cấu hình năm
-            học/lớp học và chính sách, Thủ thư vận hành từng bản sao sách &amp; quầy
-            mượn trả, Giáo viên và Học sinh tra cứu, đặt mượn và gia hạn trực tuyến.
+            học, lớp học Khối 10-12 và chính sách, Thủ thư vận hành từng bản sao
+            sách &amp; quầy mượn trả, Giáo viên và Học sinh THPT tra cứu, đặt
+            mượn và gia hạn trực tuyến.
           </p>
         </div>
 
         <p className="relative text-xs text-slate-500">
-          School Library Management System
+          High School Library Management System (THPT)
         </p>
       </div>
 

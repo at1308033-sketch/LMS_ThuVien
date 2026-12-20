@@ -110,18 +110,13 @@ export function AppShell({
     return true;
   });
 
-  const isPrimaryStudent =
-    hasRole('STUDENT') && user.educationLevel === 'PRIMARY';
-
   const roleBadgeText = hasRole('ADMIN')
     ? 'Quản trị viên'
     : hasRole('LIBRARIAN')
       ? 'Thủ thư'
       : hasRole('TEACHER')
         ? 'Giáo viên'
-        : user.educationLevel === 'PRIMARY'
-          ? `Học sinh Tiểu học (${user.className ?? ''})`
-          : `Học sinh THCS (${user.className ?? ''})`;
+        : `Học sinh THPT (${user.className ?? ''})`;
 
   return (
     <div className="min-h-screen flex bg-slate-50 text-slate-900">
@@ -132,8 +127,8 @@ export function AppShell({
             <BookOpen className="w-5 h-5" />
           </div>
           <div className="min-w-0">
-            <p className="font-bold text-sm truncate">Thư viện Trường học</p>
-            <p className="text-[11px] text-slate-400 truncate">Tiểu học & THCS</p>
+            <p className="font-bold text-sm truncate">Thư viện THPT</p>
+            <p className="text-[11px] text-slate-400 truncate">Khối 10, 11 &amp; 12</p>
           </div>
         </div>
 
@@ -208,7 +203,7 @@ export function AppShell({
           />
           <div className="relative w-72 max-w-[85vw] bg-[#0F172A] text-white flex flex-col h-full p-4 z-10">
             <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <span className="font-bold text-sm">Thư viện Trường học</span>
+              <span className="font-bold text-sm">Thư viện THPT</span>
               <button
                 type="button"
                 aria-label="Đóng menu"
@@ -247,13 +242,7 @@ export function AppShell({
 
       {/* Main Content */}
       <div className="flex-1 lg:pl-64 flex flex-col min-w-0">
-        <header
-          className={`sticky top-0 z-20 border-b backdrop-blur px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 ${
-            isPrimaryStudent
-              ? 'bg-sky-50/95 border-sky-200'
-              : 'bg-white/95 border-slate-200'
-          }`}
-        >
+        <header className="sticky top-0 z-20 border-b backdrop-blur px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4 bg-white/95 border-slate-200">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"

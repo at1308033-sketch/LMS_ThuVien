@@ -4,9 +4,9 @@ import { AuthProvider } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
 
 export const metadata: Metadata = {
-  title: 'LMS Thư Viện - Quản lý Thư viện',
+  title: 'LMS Thư Viện THPT - Quản lý Thư viện Trường Trung học Phổ thông',
   description:
-    'Hệ thống quản lý kho sách, bạn đọc, mượn trả và đặt trước tài liệu thư viện.',
+    'Hệ thống quản lý kho sách, bản sao vật lý, học sinh THPT, giáo viên, mượn trả và đặt trước tài liệu thư viện.',
 };
 
 export default function RootLayout({

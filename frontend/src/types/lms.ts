@@ -1,6 +1,5 @@
 export type UserRoleCode = 'ADMIN' | 'LIBRARIAN' | 'TEACHER' | 'STUDENT';
 export type AccountStatus = 'ACTIVE' | 'LOCKED' | 'INACTIVE';
-export type EducationLevel = 'PRIMARY' | 'SECONDARY';
 export type ReaderCardStatus = 'ACTIVE' | 'LOCKED' | 'EXPIRED';
 export type BookCopyCondition = 'GOOD' | 'WORN' | 'DAMAGED' | 'LOST';
 export type BookCopyStatus =
@@ -30,10 +29,7 @@ export type BorrowItemStatus =
   | 'RETURNED'
   | 'DAMAGED'
   | 'LOST';
-export type PolicyTargetGroup =
-  | 'PRIMARY_STUDENT'
-  | 'SECONDARY_STUDENT'
-  | 'TEACHER';
+export type PolicyTargetGroup = 'STUDENT' | 'TEACHER';
 export type NotificationType = 'INFO' | 'SUCCESS' | 'WARNING' | 'ERROR';
 
 export interface AuthUser {
@@ -52,7 +48,6 @@ export interface AuthUser {
   cardStatus?: ReaderCardStatus | null;
   className?: string | null;
   gradeLevel?: number | null;
-  educationLevel?: EducationLevel | null;
   academicYearName?: string | null;
   department?: string | null;
 }
@@ -109,7 +104,6 @@ export interface SchoolClassRecord {
   academicYearId: string;
   name: string;
   gradeLevel: number;
-  educationLevel: EducationLevel;
   academicYear: AcademicYearRecord;
   homeroomTeacher?: { user: { fullName: string } } | null;
   _count?: { students: number };
@@ -257,7 +251,7 @@ export interface BorrowRequestRecord {
     studentProfile?: {
       studentCode: string;
       libraryCardNumber: string;
-      schoolClass: { name: string; educationLevel: EducationLevel };
+      schoolClass: { name: string; gradeLevel: number };
     } | null;
     teacherProfile?: {
       teacherCode: string;
@@ -296,7 +290,7 @@ export interface BorrowTransactionRecord {
     studentProfile?: {
       studentCode: string;
       libraryCardNumber: string;
-      schoolClass: { name: string; educationLevel: EducationLevel };
+      schoolClass: { name: string; gradeLevel: number };
     } | null;
     teacherProfile?: {
       teacherCode: string;
