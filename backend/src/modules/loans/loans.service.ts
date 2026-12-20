@@ -606,7 +606,7 @@ export class LoansService {
     const tenMinutesMs = 10 * 60 * 1000;
     if (elapsedMs > tenMinutesMs) {
       throw new BadRequestException(
-        'Chỉ được phép hủy phiếu mượn trong vòng 10 phút đầu sau khi tạo (RQ-15). Hãy dùng chức năng Trả sách.',
+        'Chỉ được phép hủy phiếu mượn trong vòng 10 phút đầu sau khi tạo. Hãy dùng chức năng Trả sách.',
       );
     }
 

@@ -55,7 +55,7 @@ export default function StatisticsChartsPage() {
   return (
     <AppShell
       title="Biểu đồ thống kê"
-      subtitle="Phân tích trực quan lưu thông mượn trả, tỷ lệ kho sách và cơ cấu thể loại từ NeonDB"
+      subtitle="Biểu đồ lưu thông mượn trả, tình trạng kho sách và phân bố thể loại"
       actions={
         <Link href="/reports" className="btn-secondary">
           <ArrowLeft className="w-4 h-4" /> Báo cáo tổng hợp

@@ -105,7 +105,7 @@ export default function LoansCreatePage() {
   return (
     <AppShell
       title="Tạo phiếu mượn sách"
-      subtitle="Kiểm tra hạn mức mượn (Borrowing Policy Strategy), nợ phạt và trạng thái sách (State Pattern)"
+      subtitle="Kiểm tra hạn mức mượn, nợ phạt chưa đóng và tình trạng sẵn sàng của sách"
       actions={
         <Link href="/loans" className="btn-secondary">
           <ArrowLeft className="w-4 h-4" /> Danh sách phiếu

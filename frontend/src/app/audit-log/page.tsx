@@ -58,8 +58,8 @@ export default function AuditLogPage() {
 
   return (
     <AppShell
-      title="Nhật ký hệ thống (Audit Log)"
-      subtitle="Ghi nhận tự động mọi hành động nghiệp vụ thông qua Observer Pattern (@nestjs/event-emitter)"
+      title="Nhật ký hệ thống"
+      subtitle="Ghi nhận lịch sử thao tác nghiệp vụ trong hệ thống"
       actions={
         <button
           type="button"

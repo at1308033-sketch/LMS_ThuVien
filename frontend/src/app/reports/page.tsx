@@ -62,7 +62,7 @@ export default function ReportsPage() {
   return (
     <AppShell
       title="Báo cáo tổng hợp"
-      subtitle="Phân tích kho sách, lưu thông, top tài liệu/độc giả và cảnh báo quá hạn từ NeonDB"
+      subtitle="Tổng hợp số liệu kho sách, lưu thông, bạn đọc tích cực và danh sách quá hạn"
       actions={
         <div className="flex items-center gap-2 print:hidden">
           <Link href="/reports/charts" className="btn-secondary">
@@ -352,7 +352,7 @@ export default function ReportsPage() {
                   >
                     <div>
                       <p className="text-sm font-semibold text-slate-900">
-                        {o.id} — {o.readerName}
+                        {o.id} - {o.readerName}
                       </p>
                       <p className="text-xs text-slate-500">
                         Hạn trả: {o.due} • {o.bookCount} cuốn sách

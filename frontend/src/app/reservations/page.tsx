@@ -123,7 +123,7 @@ export default function ReservationsPage() {
   return (
     <AppShell
       title="Quản lý đặt trước sách"
-      subtitle="Theo dõi hàng chờ đặt trước, gửi thông báo nhận sách (Strategy) và chuyển trực tiếp thành phiếu mượn"
+      subtitle="Theo dõi hàng chờ đặt trước, gửi thông báo nhận sách và lập phiếu mượn trực tiếp"
       actions={
         <Link href="/catalog" className="btn-primary">
           Chọn sách đặt trước

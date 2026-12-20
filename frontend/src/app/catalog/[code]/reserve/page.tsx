@@ -147,7 +147,7 @@ export default function CatalogReservePage() {
             </div>
             <div>
               <label className="block text-xs font-semibold text-slate-700 mb-1">
-                Kênh thông báo (Strategy Pattern)
+                Hình thức nhận thông báo
               </label>
               <select
                 value={form.notifyMethod}

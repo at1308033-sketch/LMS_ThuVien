@@ -153,7 +153,7 @@ export default function LoanDetailPage() {
           {/* Print-only Library Receipt Header */}
           <div className="hidden print:block text-center border-b border-slate-300 pb-4 mb-4">
             <h1 className="text-xl font-bold uppercase">
-              THƯ VIỆN TRƯỜNG — BIÊN LAI PHIẾU MƯỢN SÁCH
+              THƯ VIỆN TRƯỜNG - BIÊN LAI PHIẾU MƯỢN SÁCH
             </h1>
             <p className="text-xs text-slate-600 mt-1">
               Mã phiếu: {loan.id} • Ngày in: {new Date().toLocaleString('vi-VN')}
@@ -229,7 +229,7 @@ export default function LoanDetailPage() {
                   disabled={busy}
                   onClick={() => setCancelModalOpen(true)}
                   className="btn-danger"
-                  title="Chỉ cho phép hủy trong vòng 10 phút đầu sau khi lập phiếu (RQ-15)"
+                  title="Chỉ cho phép hủy trong vòng 10 phút đầu sau khi lập phiếu"
                 >
                   <Trash2 className="w-4 h-4" /> Hủy phiếu (≤10p)
                 </button>
@@ -351,7 +351,7 @@ export default function LoanDetailPage() {
       <ConfirmModal
         open={cancelModalOpen}
         title={`Hủy phiếu mượn ${loan?.id ?? ''}?`}
-        description="Theo nghiệp vụ RQ-15, chỉ cho phép hủy phiếu trong vòng 10 phút đầu sau khi tạo để sửa thao tác nhầm. Toàn bộ sách sẽ trở về trạng thái Sẵn sàng."
+        description="Chỉ cho phép hủy phiếu trong vòng 10 phút đầu sau khi tạo để sửa thao tác nhầm. Toàn bộ sách sẽ trở về trạng thái Sẵn sàng."
         confirmLabel="Xác nhận hủy phiếu"
         variant="danger"
         loading={busy}

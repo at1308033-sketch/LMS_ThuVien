@@ -230,7 +230,7 @@ export class PortalService {
     const now = new Date();
     if (loan.status !== LoanStatus.RETURNED && new Date(loan.dueDate) < now) {
       throw new BadRequestException(
-        'Phiếu mượn đã quá hạn — vui lòng mang sách đến thư viện xử lý trực tiếp (UC-04 EF-1).',
+        'Phiếu mượn đã quá hạn, vui lòng mang sách đến thư viện xử lý trực tiếp.',
       );
     }
 

@@ -131,7 +131,7 @@ export default function FinesPage() {
   return (
     <AppShell
       title="Quản lý tiền phạt"
-      subtitle="Quản lý khoản phạt trễ hạn, hư hỏng và công cụ tính phạt theo Strategy Pattern"
+      subtitle="Theo dõi khoản phạt trễ hạn, hư hỏng và công cụ ước tính mức phạt"
       actions={
         <button
           type="button"
@@ -168,7 +168,7 @@ export default function FinesPage() {
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
                 <Calculator className="w-4 h-4 text-blue-600" />
-                Bộ tính thử tiền phạt (Strategy Pattern Demo)
+                Bộ ước tính tiền phạt
               </h3>
               <button
                 type="button"

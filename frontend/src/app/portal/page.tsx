@@ -134,10 +134,10 @@ export default function ReaderPortalPage() {
           </div>
           <div>
             <h1 className="font-bold text-sm sm:text-base">
-              Cổng Độc Giả — LMS Thư Viện
+              Cổng Độc Giả - LMS Thư Viện
             </h1>
             <p className="text-[11px] text-slate-400 hidden sm:block">
-              Tra cứu trực tuyến • Đặt trước • Tự gia hạn • Gợi ý sách thông minh
+              Tra cứu sách, đặt trước và gia hạn trực tuyến
             </p>
           </div>
         </div>
@@ -207,8 +207,7 @@ export default function ReaderPortalPage() {
         {recommendations.length > 0 && (
           <div className="card-surface p-6 space-y-4">
             <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-amber-500" /> Gợi ý tài liệu dành
-              riêng cho bạn (RQ-12)
+              <Sparkles className="w-4 h-4 text-amber-500" /> Gợi ý tài liệu phù hợp với bạn
             </h2>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
               {recommendations.map((b) => (
@@ -371,7 +370,7 @@ export default function ReaderPortalPage() {
         ) : tab === 'loans' ? (
           <div className="card-surface p-6 space-y-4">
             <h3 className="text-base font-bold text-slate-900">
-              Phiếu mượn của tôi & Tự gia hạn trực tuyến (UC-04 AF-2)
+              Phiếu mượn của tôi và gia hạn trực tuyến
             </h3>
             {!overview?.loans || overview.loans.length === 0 ? (
               <p className="text-sm text-slate-400 py-6 text-center">

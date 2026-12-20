@@ -152,7 +152,7 @@ export function AppShell({
               LMS Thư Viện
             </h1>
             <p className="text-[10px] uppercase tracking-widest text-slate-400">
-              OOAD Admin Console
+              Cổng quản trị thư viện
             </p>
           </div>
         </Link>

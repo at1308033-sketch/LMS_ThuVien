@@ -69,7 +69,7 @@ export default function RenewLoanPage() {
   return (
     <AppShell
       title="Gia hạn phiếu mượn"
-      subtitle="Lựa chọn nhanh 7 / 14 / 21 ngày — kiểm soát State Pattern (tối đa 2 lần, chặn khi có người đặt trước)"
+      subtitle="Chọn nhanh 7, 14 hoặc 21 ngày (tối đa 2 lần, không áp dụng khi có người đặt trước)"
       actions={
         <Link href="/loans" className="btn-secondary">
           <ArrowLeft className="w-4 h-4" /> Danh sách phiếu
@@ -146,7 +146,7 @@ export default function RenewLoanPage() {
             <>
               <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-1 text-sm">
                 <p className="font-bold text-slate-900">
-                  {selected.id} — {selected.readerName}
+                  {selected.id} - {selected.readerName}
                 </p>
                 <p className="text-xs text-slate-600">
                   Hạn trả hiện tại: <strong>{selected.due}</strong> • Đã gia hạn{' '}
@@ -156,7 +156,7 @@ export default function RenewLoanPage() {
 
               <div>
                 <label className="block text-xs font-semibold text-slate-700 mb-2">
-                  Chọn nhanh thời gian gia hạn (TC06)
+                  Chọn nhanh thời gian gia hạn
                 </label>
                 <div className="grid grid-cols-3 gap-2">
                   {[7, 14, 21].map((days) => (

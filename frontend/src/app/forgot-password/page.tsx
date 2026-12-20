@@ -68,7 +68,7 @@ export default function ForgotPasswordPage() {
           </h1>
           <p className="text-sm text-slate-500">
             {step === 'request'
-              ? 'Nhập email tài khoản nhân sự để nhận mã OTP 6 chữ số (UC-01 AF-1)'
+              ? 'Nhập email tài khoản nhân sự để nhận mã OTP 6 chữ số'
               : 'Nhập mã OTP vừa nhận và thiết lập mật khẩu mới'}
           </p>
         </div>

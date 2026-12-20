@@ -99,14 +99,14 @@ export default function DashboardPage() {
   const quickActions = [
     {
       label: 'Tạo phiếu mượn',
-      desc: 'Lập phiếu kiểm tra hạn mức & trạng thái',
+      desc: 'Kiểm tra hạn mức và tình trạng sách',
       href: '/loans/create',
       icon: Plus,
       tint: 'bg-blue-50 text-blue-600',
     },
     {
       label: 'Trả sách & Tính phạt',
-      desc: 'Tự động tính phạt qua Strategy Pattern',
+      desc: 'Tính phí trễ hạn và hư hỏng tự động',
       href: '/loans/return',
       icon: RotateCcw,
       tint: 'bg-emerald-50 text-emerald-600',
@@ -130,7 +130,7 @@ export default function DashboardPage() {
   return (
     <AppShell
       title="Tổng quan hệ thống"
-      subtitle="Theo dõi lưu thông sách, độc giả, đặt trước và cảnh báo trễ hạn thời gian thực"
+      subtitle="Theo dõi lưu thông sách, bạn đọc, đặt trước và phiếu sắp quá hạn"
       actions={
         <div className="flex items-center gap-2">
           <Link href="/loans/create" className="btn-primary text-xs sm:text-sm">
@@ -221,7 +221,7 @@ export default function DashboardPage() {
                     Lưu lượng mượn sách 6 tháng gần nhất
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Tổng hợp trực tiếp từ cơ sở dữ liệu NeonDB PostgreSQL
+                    Số liệu tổng hợp theo từng tháng
                   </p>
                 </div>
                 <Link

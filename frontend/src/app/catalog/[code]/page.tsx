@@ -275,7 +275,7 @@ export default function CatalogDetailPage() {
           {relatedBooks.length > 0 && (
             <div className="card-surface p-6 space-y-4">
               <h3 className="text-base font-bold text-slate-900">
-                Tài liệu liên quan gợi ý (cùng thể loại / tác giả — RQ-12)
+                Tài liệu cùng thể loại và tác giả
               </h3>
               <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4">
                 {relatedBooks.map((rb) => (

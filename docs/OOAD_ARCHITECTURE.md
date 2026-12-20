@@ -1,38 +1,36 @@
-# Đặc Tả Kiến Trúc & Thiết Kế Hệ Thống Hướng Đối Tượng (OOAD) — LMS Thư Viện
+# Đặc tả kiến trúc và thiết kế hướng đối tượng (OOAD) - LMS Thư Viện
 
-Tài liệu kỹ thuật chính thức mô tả kiến trúc phân lớp, mô hình đối tượng (BCE), nguyên lý **SOLID**, **5 Design Patterns (GoF & Enterprise)**, hệ thống sơ đồ **UML (Component, Class, State, Sequence)** và lược đồ **ERD (3NF)** cho đồ án môn **Thiết kế Hệ thống Hướng Đối Tượng**.
+Đặc tả kiến trúc phân lớp, mô hình đối tượng (BCE), 5 nguyên lý SOLID, 5 Design Patterns, các sơ đồ UML (Component, Class, State, Sequence) và lược đồ cơ sở dữ liệu ERD (3NF) của hệ thống LMS Thư Viện.
 
----
+## 1. Kiến trúc phân lớp (Layered Architecture)
 
-## 1. Tổng Quan Kiến Trúc Phân Lớp (Layered OOAD Architecture)
-
-Hệ thống **LMS Thư Viện** áp dụng kiến trúc **Client–Server tách biệt hoàn toàn (Decoupled Next.js App Router + Stateless NestJS REST API)** theo mô hình phân lớp hướng đối tượng, triển khai trên **Vercel (`sin1` — Singapore)** kết nối trực tiếp tới **NeonDB PostgreSQL (Singapore)**.
+Hệ thống LMS Thư Viện tách biệt phần giao diện (`Next.js 15 App Router`) và phần xử lý API (`Stateless NestJS 11`), cùng triển khai tại vùng `sin1` (Singapore) trên Vercel để giảm độ trễ kết nối tới NeonDB PostgreSQL (Singapore).
 
 ```mermaid
 flowchart TB
-    subgraph Client["Presentation Layer — Next.js 15 App Router (27 Routes, Vercel sin1)"]
+    subgraph Client["Presentation Layer - Next.js 15 App Router (27 Routes, Vercel sin1)"]
         UI["Cổng Quản trị (Admin / Thủ thư) & Cổng Độc Giả (/portal)"]
-        CTX["AuthContext (JWT & RBAC Session)"]
-        API["Axios Centralized Client (frontend/src/services/api.ts)"]
-        UI --> CTX
-        UI --> API
-        CTX --> API
+        AUTHCTX["AuthContext (JWT & RBAC Session)"]
+        AXIOS["Axios Centralized Client (frontend/src/services/api.ts)"]
+        UI --> AUTHCTX
+        UI --> AXIOS
+        AUTHCTX --> AXIOS
     end
 
-    subgraph Security["Cross-Cutting Layer — NestJS 11 Pipeline"]
+    subgraph Security["Cross-Cutting Layer - NestJS 11 Pipeline"]
         JWT["JwtAuthGuard (Passport Stateless JWT)"]
         RBAC["RolesGuard (@Roles: ADMIN / LIBRARIAN / READER)"]
         VAL["Global ValidationPipe (class-validator DTO)"]
         FLT["Global PrismaExceptionFilter (P2002 / P2025 / P2003)"]
     end
 
-    subgraph App["Application Layer — 13 Feature Modules"]
+    subgraph App["Application Layer - 13 Feature Modules"]
         CTRL["Thin Controllers (Routing, Swagger /api/docs, Guards)"]
         SVC["Domain Services (ACID $transaction Orchestration)"]
         CTRL --> SVC
     end
 
-    subgraph Core["OOAD Domain Core — backend/src/core/"]
+    subgraph Core["OOAD Domain Core - backend/src/core/"]
         STR["Strategy Pattern (Fine / BorrowingPolicy / NotificationChannel)"]
         STA["State Pattern (LoanState / BookState)"]
         FAC["Factory Pattern (DomainIdFactory & Pattern Factories)"]
@@ -40,13 +38,13 @@ flowchart TB
         REP["Repository Abstractions (IReadRepository / IWriteRepository)"]
     end
 
-    subgraph Data["Persistence Layer — NeonDB PostgreSQL (Singapore)"]
+    subgraph Data["Persistence Layer - NeonDB PostgreSQL (Singapore)"]
         PRISMA["Prisma ORM 6 ($transaction ACID)"]
-        DB[("NeonDB PostgreSQL — 10 Normalized Tables, 9 Enums")]
+        DB[("NeonDB PostgreSQL - 10 Normalized Tables, 9 Enums")]
         PRISMA --> DB
     end
 
-    API -->|HTTPS JSON + Bearer JWT| JWT
+    AXIOS -->|HTTPS JSON + Bearer JWT| JWT
     JWT --> RBAC --> VAL --> CTRL
     SVC --> STR
     SVC --> STA
@@ -59,64 +57,56 @@ flowchart TB
     CTRL -.->|Mapped HTTP Errors| FLT
 ```
 
-| Tầng kiến trúc | Công nghệ chính | Trách nhiệm cốt lõi |
+| Tầng kiến trúc | Công nghệ chính | Trách nhiệm |
 | --- | --- | --- |
-| **Presentation** | Next.js 15 (App Router), React 19, TypeScript 5.8, Tailwind CSS 3.4, Chart.js | 27 routes quản trị & Cổng Độc Giả (`/portal`), biểu đồ thống kê, phân quyền hiển thị qua `AuthContext`. |
-| **API & Cross-Cutting** | NestJS 11, Passport JWT, `class-validator`, Swagger (`/api/docs`) | Xác thực JWT không trạng thái, kiểm soát phân quyền 3 lớp RBAC, chuẩn hóa DTO & lọc ngoại lệ Prisma. |
-| **Domain Core (OOAD)** | TypeScript OOP (`backend/src/core/`) + `@nestjs/event-emitter` | Đóng gói toàn bộ luật nghiệp vụ biến thiên bằng Strategy, State, Factory, Observer và Repository. |
-| **Persistence** | Prisma ORM 6 + NeonDB Serverless PostgreSQL (Singapore) | Lưu trữ quan hệ chuẩn hóa 3NF (10 bảng, 9 Enum, khóa ngoại & chỉ mục), giao dịch nguyên tử `$transaction`. |
+| Presentation | Next.js 15 (App Router), React 19, TypeScript 5.8, Tailwind CSS 3.4, Chart.js | 27 routes quản trị và Cổng Độc Giả (`/portal`), biểu đồ thống kê, kiểm soát hiển thị theo `AuthContext`. |
+| API và Cross-Cutting | NestJS 11, Passport JWT, `class-validator`, Swagger (`/api/docs`) | Xác thực JWT không lưu session trên RAM, kiểm tra phân quyền 3 tầng RBAC, kiểm tra DTO và chuẩn hóa lỗi Prisma. |
+| Domain Core (OOAD) | TypeScript (`backend/src/core/`) và `@nestjs/event-emitter` | Chứa luật nghiệp vụ biến thiên bằng Strategy, State, Factory, Observer và Repository. |
+| Persistence | Prisma ORM 6 và NeonDB PostgreSQL (Singapore) | Lưu 10 bảng chuẩn hóa 3NF với 9 Enum, khóa ngoại và chỉ mục; hỗ trợ giao dịch `$transaction`. |
 
----
+## 2. Mô hình đối tượng hệ thống (BCE)
 
-## 2. Mô Hình Hóa Đối Tượng Hệ Thống (Domain Object Model — BCE)
+Hệ thống phân lớp theo mô hình Boundary, Control và Entity:
+- Boundary Objects gồm 13 NestJS Controllers (`backend/src/modules/*/*.controller.ts`) và 27 trang Next.js App Router (`frontend/src/app/**/page.tsx`).
+- Control Objects gồm các Domain Services (`*.service.ts`) phối hợp cùng các lớp trong `backend/src/core/` (Strategies, States, Factories, Event Listeners).
+- Entity Objects gồm 10 thực thể miền định nghĩa trong `backend/prisma/schema.prisma`:
 
-Theo phương pháp phân tích hướng đối tượng (**BCE — Boundary / Control / Entity**):
-- **Boundary Objects**: 13 NestJS Controllers (`backend/src/modules/*/*.controller.ts`) và 27 trang Next.js App Router (`frontend/src/app/**/page.tsx`).
-- **Control Objects**: Các Domain Services (`*.service.ts`) phối hợp cùng các lớp hành vi trong `backend/src/core/` (Strategies, States, Factories, Event Listeners).
-- **Entity Objects**: 10 thực thể miền chuẩn hóa trong `backend/prisma/schema.prisma`:
-
-| # | Thực thể (Entity) | Khóa chính | Trạng thái / Phân loại (Enum) | Quan hệ chính | Bất biến nghiệp vụ (Domain Invariants) |
+| # | Thực thể | Khóa chính | Trạng thái / Phân loại (Enum) | Quan hệ chính | Bất biến nghiệp vụ |
 | :-: | --- | --- | --- | --- | --- |
-| 1 | **User** (`users`) | `id: Int` | `UserRole`: `ADMIN`, `LIBRARIAN` | 1–N `Loan`, 1–N `AuditLog` | Email duy nhất; mật khẩu băm `bcryptjs`; khóa 15p sau 5 lần sai (`429`); không thể tự xóa hoặc xóa/hạ quyền `ADMIN` cuối cùng. |
-| 2 | **Supplier** (`suppliers`) | `id: String` (`SUP-*`) | `SupplierStatus`: `ACTIVE`, `PAUSED` | 1–N `Book` | Xóa nhà cung cấp đặt `Book.supplierId = NULL` (`SetNull`), bảo toàn danh mục sách. |
-| 3 | **Book** (`books`) | `code: String` (`BK-*`) | `BookStatus`: `AVAILABLE`, `BORROWED`, `MAINTENANCE` | N–1 `Supplier`, 1–N `LoanItem`, 1–N `Reservation` | Chỉ mượn được khi `AVAILABLE`; sách `MAINTENANCE` chặn cả mượn lẫn đặt trước; không xóa khi đang mượn hoặc đã có lịch sử lưu thông. |
-| 4 | **Reader** (`readers`) | `id: String` (`RD-*`) | `ReaderType`: `STUDENT` (Sinh viên), `LECTURER` (Giảng viên), `PUBLIC` (Độc giả tự do)<br>`ReaderStatus`: `ACTIVE`, `LOCKED` | 1–N `Loan`, 1–N `Fine`, 1–N `Reservation` | Số thẻ `LIB-YYYY-XXX` và Email duy nhất; thẻ `LOCKED` hoặc có phạt `UNPAID` bị chặn mượn & gia hạn; đăng nhập Cổng Độc Giả bằng Email + Số thẻ. |
-| 5 | **Loan** (`loans`) | `id: String` (`LN-*`) | `LoanStatus`: `BORROWED`, `OVERDUE`, `RETURNED` | N–1 `Reader`, N–1 `User`, 1–N `LoanItem`, 1–N `Fine` | Gia hạn tối đa 2 lần (`BORROWED`) hoặc 1 lần (`OVERDUE`); phiếu `RETURNED` bất biến; hủy phiếu chỉ hợp lệ trong 10 phút đầu. |
-| 6 | **LoanItem** (`loan_items`) | `id: Int` | `returnedAt: DateTime?` | N–1 `Loan`, N–1 `Book` | Cặp `(loanId, bookCode)` duy nhất; hỗ trợ **trả từng cuốn riêng lẻ** trong phiếu nhiều sách. |
-| 7 | **Fine** (`fines`) | `id: String` (`FN-*`) | `FineStatus`: `UNPAID`, `PAID` | N–1 `Loan?`, N–1 `Reader` | Phạt đã thu (`PAID`) không thể xóa để đảm bảo đối soát tài chính; tiền phạt tự động tính qua `FineStrategyFactory`. |
-| 8 | **Reservation** (`reservations`) | `id: String` (`RS-*`) | `ReservationStatus`: `PENDING`, `NOTIFIED`, `FULFILLED`, `CANCELLED` | N–1 `Book`, N–1 `Reader?` | Hàng chờ đặt trước chặn gia hạn của người đang mượn; hỗ trợ chuyển trực tiếp thành phiếu mượn (`fulfill`). |
-| 9 | **Notification** (`notifications`) | `id: String` (`NT-*`) | `NotificationType`: `INFO`, `SUCCESS`, `WARNING`, `ERROR` | Độc lập (sinh qua Observer / Dispatcher) | Hỗ trợ gửi đa kênh In-App & Email SMTP; có bộ quét nhắc hạn trả sách trước 3 ngày. |
-| 10 | **AuditLog** (`audit_logs`) | `id: String` (`AL-*`) | `action: String` | N–1 `User?` | Ghi nhận tự động mọi hành vi nghiệp vụ qua Observer Pattern, hỗ trợ lọc và xuất CSV kiểm toán. |
+| 1 | `User` (`users`) | `id: Int` | `UserRole`: `ADMIN`, `LIBRARIAN` | 1-N `Loan`, 1-N `AuditLog` | Email duy nhất; mật khẩu băm `bcryptjs`; khóa 15p sau 5 lần sai (`429`); chặn tự xóa và chặn xóa hoặc hạ quyền `ADMIN` cuối cùng. |
+| 2 | `Supplier` (`suppliers`) | `id: String` (`SUP-*`) | `SupplierStatus`: `ACTIVE`, `PAUSED` | 1-N `Book` | Khi xóa nhà cung cấp, `Book.supplierId` chuyển về `NULL` (`SetNull`) để giữ nguyên danh mục sách. |
+| 3 | `Book` (`books`) | `code: String` (`BK-*`) | `BookStatus`: `AVAILABLE`, `BORROWED`, `MAINTENANCE` | N-1 `Supplier`, 1-N `LoanItem`, 1-N `Reservation` | Chỉ cho mượn khi `AVAILABLE`; sách `MAINTENANCE` chặn cả mượn lẫn đặt trước; không xóa khi đang mượn hoặc đã có lịch sử lưu thông. |
+| 4 | `Reader` (`readers`) | `id: String` (`RD-*`) | `ReaderType`: `STUDENT`, `LECTURER`, `PUBLIC`; `ReaderStatus`: `ACTIVE`, `LOCKED` | 1-N `Loan`, 1-N `Fine`, 1-N `Reservation` | Số thẻ `LIB-YYYY-XXX` và Email duy nhất; thẻ `LOCKED` hoặc còn phạt `UNPAID` bị chặn mượn và gia hạn; đăng nhập `/portal` bằng Email + Số thẻ. |
+| 5 | `Loan` (`loans`) | `id: String` (`LN-*`) | `LoanStatus`: `BORROWED`, `OVERDUE`, `RETURNED` | N-1 `Reader`, N-1 `User`, 1-N `LoanItem`, 1-N `Fine` | Gia hạn tối đa 2 lần (`BORROWED`) hoặc 1 lần (`OVERDUE`); phiếu `RETURNED` không thể sửa; hủy phiếu chỉ hợp lệ trong 10 phút đầu. |
+| 6 | `LoanItem` (`loan_items`) | `id: Int` | `returnedAt: DateTime?` | N-1 `Loan`, N-1 `Book` | Cặp `(loanId, bookCode)` duy nhất; theo dõi ngày trả của từng cuốn để trả lẻ trong phiếu nhiều sách. |
+| 7 | `Fine` (`fines`) | `id: String` (`FN-*`) | `FineStatus`: `UNPAID`, `PAID` | N-1 `Loan?`, N-1 `Reader` | Khoản phạt đã thu (`PAID`) không được xóa để giữ đối soát tài chính; tiền phạt tự tính qua `FineStrategyFactory`. |
+| 8 | `Reservation` (`reservations`) | `id: String` (`RS-*`) | `ReservationStatus`: `PENDING`, `NOTIFIED`, `FULFILLED`, `CANCELLED` | N-1 `Book`, N-1 `Reader?` | Hàng chờ đặt trước chặn gia hạn của người đang mượn sách đó; cho phép chuyển trực tiếp thành phiếu mượn (`fulfill`). |
+| 9 | `Notification` (`notifications`) | `id: String` (`NT-*`) | `NotificationType`: `INFO`, `SUCCESS`, `WARNING`, `ERROR` | Độc lập (sinh qua Observer / Dispatcher) | Hỗ trợ gửi In-App và Email SMTP; có tác vụ quét nhắc hạn trả sách trước 3 ngày. |
+| 10 | `AuditLog` (`audit_logs`) | `id: String` (`AL-*`) | `action: String` | N-1 `User?` | Tự động ghi nhận các thao tác nghiệp vụ qua Observer Pattern, hỗ trợ lọc theo hành động và xuất CSV. |
 
----
+## 3. Áp dụng 5 nguyên lý SOLID
 
-## 3. Áp Dụng 5 Nguyên Lý SOLID
-
-| Nguyên lý | Hiện thực cụ thể trong mã nguồn (`backend/src/`) | Lợi ích kiến trúc |
+| Nguyên lý | Cách hiện thực trong `backend/src/` | Tác dụng |
 | --- | --- | --- |
-| **S — Single Responsibility Principle (SRP)** | Tách bạch `*.controller.ts` (HTTP/DTO/Swagger), `*.service.ts` (điều phối nghiệp vụ), `repositories/*.repository.ts` (truy vấn DB), `enum-label.mapper.ts` (ánh xạ Enum ↔ nhãn tiếng Việt), và `event-listeners.service.ts` (ghi AuditLog & Notification). | Thay đổi định dạng API, nhãn tiếng Việt hay cơ chế ghi log không làm ảnh hưởng luật nghiệp vụ lõi. |
-| **O — Open/Closed Principle (OCP)** | `IFineCalculationStrategy`, `IBorrowingPolicyStrategy`, và `INotificationChannelStrategy` đóng kín phần lõi điều phối, mở rộng bằng cách thêm class Strategy mới (ví dụ `PostgraduateFineStrategy`, `SmsNotificationStrategy`). | Bổ sung hạng độc giả mới hoặc kênh thông báo mới mà không sửa `if/else` trong `LoansService`. |
-| **L — Liskov Substitution Principle (LSP)** | Mọi lớp con (`StudentFineStrategy`, `LecturerFineStrategy`, `PublicReaderFineStrategy`; `BorrowedLoanState`, `OverdueLoanState`, `ReturnedLoanState`; `AvailableBookState`, `BorrowedBookState`, `MaintenanceBookState`) đều tuân thủ chặt hợp đồng của interface cha. | Factory trả về bất kỳ thể hiện nào mà Service gọi đồng nhất, không cần ép kiểu hay `instanceof`. |
-| **I — Interface Segregation Principle (ISP)** | `repository.interface.ts` tách nhỏ `IReadRepository<T, ID>` và `IWriteRepository<T, ID, C, U>`, sau đó hợp nhất thành `IRepository`. | Các module chỉ đọc không bị ép phụ thuộc vào phương thức ghi/xóa. |
-| **D — Dependency Inversion Principle (DIP)** | `BooksService` và `ReadersService` inject abstraction qua token `@Inject(BOOK_REPOSITORY)` và `@Inject(READER_REPOSITORY)` thay vì phụ thuộc cứng vào `PrismaService`. | Dễ viết Unit Test cô lập bằng mock repository và dễ hoán đổi tầng dữ liệu. |
+| Single Responsibility Principle (SRP) | Tách riêng `*.controller.ts` (HTTP/DTO/Swagger), `*.service.ts` (điều phối nghiệp vụ), `repositories/*.repository.ts` (truy vấn Prisma), `enum-label.mapper.ts` (chuyển đổi Enum với nhãn tiếng Việt) và `event-listeners.service.ts` (ghi AuditLog và Notification). | Sửa định dạng JSON hay nhãn hiển thị không làm động chạm tới luật tính phạt hay chuyển trạng thái. |
+| Open/Closed Principle (OCP) | `IFineCalculationStrategy`, `IBorrowingPolicyStrategy` và `INotificationChannelStrategy` đóng phần gọi xử lý ở Service và mở rộng bằng cách thêm lớp mới như `LecturerFineStrategy` hoặc `EmailNotificationStrategy`. | Thêm hạng độc giả mới hay kênh thông báo mới không phải sửa `if/else` trong `LoansService`. |
+| Liskov Substitution Principle (LSP) | Mọi lớp con (`StudentFineStrategy`, `LecturerFineStrategy`, `PublicReaderFineStrategy`; `BorrowedLoanState`, `OverdueLoanState`, `ReturnedLoanState`; `AvailableBookState`, `BorrowedBookState`, `MaintenanceBookState`) giữ nguyên hợp đồng đầu vào/đầu ra của interface cha. | Factory trả về bất kỳ lớp con nào và Service gọi chung một phương thức mà không cần kiểm tra `instanceof`. |
+| Interface Segregation Principle (ISP) | `repository.interface.ts` tách `IReadRepository<T, ID>` và `IWriteRepository<T, ID, C, U>`, rồi mới ghép thành `IRepository`. | Các chỗ chỉ cần đọc dữ liệu không bị buộc phụ thuộc phương thức ghi hoặc xóa. |
+| Dependency Inversion Principle (DIP) | `BooksService` và `ReadersService` inject abstraction qua token `@Inject(BOOK_REPOSITORY)` và `@Inject(READER_REPOSITORY)` thay vì gọi trực tiếp `PrismaService`. | Viết Unit Test bằng mock repository nhanh mà không cần database thật. |
 
----
+## 4. Áp dụng 5 Design Patterns cốt lõi
 
-## 4. Áp Dụng 5 Design Patterns Cốt Lõi
-
-| Design Pattern | Nhóm | Vị trí cài đặt trong `backend/src/` | Bài toán nghiệp vụ giải quyết |
+| Design Pattern | Nhóm | Vị trí cài đặt trong `backend/src/` | Bài toán giải quyết |
 | --- | --- | --- | --- |
-| **Strategy Pattern** *(3 họ chiến lược)* | Behavioral | `core/strategies/fine-calculation.strategy.ts`<br>`core/strategies/borrowing-policy.strategy.ts`<br>`core/strategies/notification-channel.strategy.ts` | 1) **Tính tiền phạt**: Sinh viên 5.000đ/ngày, Giảng viên 3.000đ/ngày (miễn 2 ngày ân hạn), Độc giả tự do 8.000đ/ngày + hư hỏng 50.000đ/cuốn.<br>2) **Hạn mức mượn**: Sinh viên 5 cuốn/14 ngày, Giảng viên 10 cuốn/30 ngày, Độc giả tự do 3 cuốn/7 ngày.<br>3) **Gửi thông báo đa kênh**: In-App DB & Email SMTP (`NotificationDispatcherService`). |
-| **State Pattern** *(2 máy trạng thái)* | Behavioral | `core/states/loan.state.ts`<br>`core/states/book.state.ts` | Đóng gói luật chuyển trạng thái của **Phiếu mượn** (`BORROWED` tối đa 2 lần gia hạn, `OVERDUE` tối đa 1 lần, `RETURNED` cấm sửa) và **Sách** (`AVAILABLE` cho mượn, `BORROWED` chỉ cho đặt trước, `MAINTENANCE` chặn cả mượn lẫn đặt trước). |
-| **Factory Pattern** *(5 Factory)* | Creational | `core/factories/domain-id.factory.ts`<br>`FineStrategyFactory`, `BorrowingPolicyFactory`, `LoanStateFactory`, `BookStateFactory` | Sinh mã định danh miền nhất quán (`BK-`, `RD-`, `LN-`, `FN-`, `RS-`, `NT-`, `AL-`, `SUP-`, thẻ `LIB-YYYY-XXX`) và ánh xạ Enum sang đối tượng Strategy/State tương ứng. |
-| **Observer Pattern** | Behavioral | `core/events/domain-events.ts`<br>`core/events/event-listeners.service.ts` | Các Service phát sự kiện miền (`domain.audit.recorded`, `domain.notification.created`) qua `@nestjs/event-emitter`; `DomainEventListeners` lắng nghe và ghi bảng `audit_logs` & `notifications` bất đồng bộ tách rời khỏi luồng chính. |
-| **Repository Pattern** | Enterprise / Structural | `core/interfaces/repository.interface.ts`<br>`modules/books/repositories/`<br>`modules/readers/repositories/` | Ẩn chi tiết truy vấn Prisma phía sau interface `IRepository`, bảo đảm DIP và giúp `books.service.spec.ts` kiểm thử nhanh không cần DB thật. |
+| Strategy Pattern (3 họ chiến lược) | Behavioral | `core/strategies/fine-calculation.strategy.ts`, `core/strategies/borrowing-policy.strategy.ts`, `core/strategies/notification-channel.strategy.ts` | 1) Tính tiền phạt: Sinh viên 5.000đ/ngày, Giảng viên 3.000đ/ngày (miễn 2 ngày ân hạn), Độc giả tự do 8.000đ/ngày, cộng 50.000đ/cuốn hư hỏng.<br>2) Hạn mức mượn: Sinh viên 5 cuốn/14 ngày, Giảng viên 10 cuốn/30 ngày, Độc giả tự do 3 cuốn/7 ngày.<br>3) Kênh thông báo: In-App và Email SMTP (`NotificationDispatcherService`). |
+| State Pattern (2 máy trạng thái) | Behavioral | `core/states/loan.state.ts`, `core/states/book.state.ts` | Kiểm soát chuyển trạng thái hợp lệ cho Phiếu mượn (`BORROWED` gia hạn tối đa 2 lần, `OVERDUE` tối đa 1 lần, `RETURNED` cấm sửa) và Sách (`AVAILABLE` cho mượn, `BORROWED` chỉ cho đặt trước, `MAINTENANCE` chặn cả mượn lẫn đặt trước). |
+| Factory Pattern (5 Factory) | Creational | `core/factories/domain-id.factory.ts`, `FineStrategyFactory`, `BorrowingPolicyFactory`, `LoanStateFactory`, `BookStateFactory` | Tạo mã nghiệp vụ đồng nhất (`BK-`, `RD-`, `LN-`, `FN-`, `RS-`, `NT-`, `AL-`, `SUP-`, thẻ `LIB-YYYY-XXX`) và trả về đúng Strategy hoặc State theo Enum. |
+| Observer Pattern | Behavioral | `core/events/domain-events.ts`, `core/events/event-listeners.service.ts` | Service phát sự kiện miền (`domain.audit.recorded`, `domain.notification.created`) qua `@nestjs/event-emitter`; `DomainEventListeners` nhận sự kiện để ghi bảng `audit_logs` và `notifications` tách khỏi luồng chính. |
+| Repository Pattern | Enterprise / Structural | `core/interfaces/repository.interface.ts`, `modules/books/repositories/`, `modules/readers/repositories/` | Che chi tiết truy vấn Prisma phía sau interface `IRepository`, giữ đúng DIP và giúp `books.service.spec.ts` chạy unit test với mock repository. |
 
----
+## 5. Hệ thống sơ đồ UML
 
-## 5. Hệ Thống Sơ Đồ UML Chi Tiết
-
-### 5.1. Sơ Đồ Lớp Đầy Đủ (UML Class Diagram — 5 Core OOAD Patterns)
+### 5.1. Sơ đồ lớp (UML Class Diagram - 5 Core OOAD Patterns)
 
 ```mermaid
 classDiagram
@@ -273,7 +263,7 @@ classDiagram
     LoansService ..> DomainEventListeners : emits DomainEvents
 ```
 
-### 5.2. Sơ Đồ Máy Trạng Thái (UML State Machine Diagrams)
+### 5.2. Sơ đồ máy trạng thái (State Machine Diagrams)
 
 #### Vòng đời đối tượng Sách (`BookStatus`)
 ```mermaid
@@ -304,7 +294,7 @@ stateDiagram-v2
 ```mermaid
 stateDiagram-v2
     [*] --> PENDING : Độc giả / Thủ thư tạo đặt trước
-    PENDING --> NOTIFIED : Sách trả về → Gửi thông báo đến nhận
+    PENDING --> NOTIFIED : Sách trả về -> Gửi thông báo đến nhận
     NOTIFIED --> FULFILLED : Chuyển thành phiếu mượn (POST /reservations/:id/fulfill)
     PENDING --> FULFILLED : Chuyển trực tiếp thành phiếu mượn (khi sách AVAILABLE)
     PENDING --> CANCELLED : Hủy đặt trước
@@ -313,7 +303,7 @@ stateDiagram-v2
     CANCELLED --> [*]
 ```
 
-### 5.3. Sơ Đồ Thực Thể Liên Kết (ERD — NeonDB PostgreSQL 3NF)
+### 5.3. Sơ đồ thực thể liên kết (ERD 3NF)
 
 ```mermaid
 erDiagram
@@ -414,9 +404,9 @@ erDiagram
     }
 ```
 
-### 5.4. Sơ Đồ Tuần Tự (Sequence Diagrams)
+### 5.4. Sơ đồ tuần tự (Sequence Diagrams)
 
-#### 5.4.1. Quy Trình Lập Phiếu Mượn Sách (`POST /api/loans`)
+#### 5.4.1. Quy trình lập phiếu mượn sách (`POST /api/loans`)
 ```mermaid
 sequenceDiagram
     actor Librarian as Thủ thư (Next.js UI)
@@ -448,7 +438,7 @@ sequenceDiagram
     Svc-->>Librarian: 201 Created (Loan detail)
 ```
 
-#### 5.4.2. Quy Trình Trả Sách (Toàn Phần / Từng Cuốn) & Tự Động Tính Phạt
+#### 5.4.2. Quy trình trả sách (toàn phần / từng cuốn) và tính phạt
 ```mermaid
 sequenceDiagram
     actor Librarian as Thủ thư (Next.js UI)
@@ -474,7 +464,7 @@ sequenceDiagram
     Svc-->>Librarian: 200 OK (Loan + generatedFine + reservationAlerts)
 ```
 
-#### 5.4.3. Quy Trình Chuyển Đặt Trước Thành Phiếu Mượn (`POST /api/reservations/:id/fulfill`)
+#### 5.4.3. Quy trình chuyển đặt trước thành phiếu mượn (`POST /api/reservations/:id/fulfill`)
 ```mermaid
 sequenceDiagram
     actor Librarian as Thủ thư (Next.js UI)
@@ -489,14 +479,14 @@ sequenceDiagram
     ResCtrl->>ResSvc: fulfill(reservationId, user)
     ResSvc->>DB: Tìm Reservation + Book + Reader (theo readerId hoặc email)
     ResSvc->>BookState: getState(book.status).assertCanBorrow(book.code)
-    ResSvc->>Policy: getPolicy(reader.type) → kiểm tra hạn mức & nợ phạt
+    ResSvc->>Policy: getPolicy(reader.type) -> kiểm tra hạn mức & nợ phạt
     ResSvc->>DB: $transaction: tạo Loan + LoanItem, Book=BORROWED, Reservation=FULFILLED
     DB-->>ResSvc: Loan mới + Reservation FULFILLED
     ResSvc-->>Obs: emit(AUDIT_RECORDED) & emit(NOTIFICATION_CREATED)
     ResSvc-->>Librarian: 201 Created (Loan + Reservation)
 ```
 
-#### 5.4.4. Quy Trình Quên Mật Khẩu Qua OTP 6 Số (`Stateless Vercel Serverless`)
+#### 5.4.4. Quy trình quên mật khẩu qua OTP 6 số
 ```mermaid
 sequenceDiagram
     actor User as Nhân sự (Next.js /forgot-password)
@@ -521,47 +511,41 @@ sequenceDiagram
     Svc-->>User: 200 OK (Đặt lại mật khẩu thành công)
 ```
 
----
+## 6. Ma trận nghiệp vụ 10 đối tượng
 
-## 6. Ma Trận Nghiệp Vụ Đầy Đủ 10 Đối Tượng
-
-| Đối tượng | Nghiệp vụ & Luật kinh doanh đã hoàn thiện |
+| Đối tượng | Nghiệp vụ đã cài đặt |
 | --- | --- |
-| **User (Nhân sự & RBAC)** | Đăng nhập JWT, khóa 15p sau 5 lần sai (`429`), quên mật khẩu OTP 6 số, hồ sơ, đổi mật khẩu, quản trị nhân sự RBAC (`RolesGuard` chỉ cho `ADMIN` tạo/sửa/đổi vai trò/reset mật khẩu/xóa, chặn tự xóa & xóa Admin cuối cùng). |
-| **Book (Sách)** | CRUD + upload ảnh bìa tương thích Vercel, lọc đa tiêu chí, chuyển trạng thái bảo trì, gợi ý sách liên quan (`GET /books/:code/related`), xem lịch sử mượn trả & hàng chờ, chặn xóa sách đang mượn hoặc đã có lịch sử lưu thông. |
-| **Reader (Độc giả)** | CRUD theo 3 nhóm (`Sinh viên`, `Giảng viên`, `Độc giả tự do`), kiểm tra trùng Email/Số thẻ, khóa/mở khóa thẻ nhanh, hiển thị hạn mức mượn theo `BorrowingPolicyFactory` và tổng nợ phạt, chặn xóa độc giả đã có lịch sử. |
-| **Loan (Mượn trả)** | Lập phiếu kiểm tra thẻ hoạt động + chặn nợ phạt + hạn mức + State sách; **trả từng cuốn riêng lẻ** hoặc trả toàn bộ; tự động tính phạt Strategy & cảnh báo hàng chờ; gia hạn tối đa 2 lần; hủy phiếu trong 10 phút đầu; in biên lai `@media print`. |
-| **Reservation (Đặt trước)** | Đặt trước từ danh mục hoặc Cổng Độc Giả (chặn sách bảo trì), quản lý hàng chờ (`/reservations`), gửi thông báo đa kênh (`NotificationDispatcherService`), **chuyển trực tiếp thành phiếu mượn (`POST /reservations/:id/fulfill`)**, hủy/xóa. |
-| **Fine (Tiền phạt)** | Tự động sinh khi trả trễ/hư hỏng, bộ tính thử Strategy (`POST /fines/calculate`), tạo thủ công, thu tiền phạt (`PATCH /fines/:id/paid`), hủy/miễn phạt chưa thu (chặn xóa phạt đã thu). |
-| **Supplier (Nhà cung cấp)** | CRUD, tìm kiếm & lọc trạng thái, bật/tắt trạng thái hợp tác, xem danh mục sách cung cấp. |
-| **Notification (Thông báo)** | Tự động sinh qua Observer Pattern, tạo thông báo nội bộ, quét & gửi **nhắc hạn trả sách trước 3 ngày** (`POST /notifications/send-due-reminders`), đánh dấu đã đọc (1 / tất cả), xóa. |
-| **AuditLog (Nhật ký)** | Tự động ghi mọi hành động nghiệp vụ qua Observer Pattern, tìm kiếm + lọc theo hành động, xuất CSV kiểm toán. |
-| **Report & System** | Báo cáo KPI thật từ NeonDB, lọc Từ ngày – Đến ngày – Thể loại, 3 biểu đồ Chart.js, Top 5 sách/độc giả, xuất CSV & In/PDF; Backup/Restore toàn hệ thống dạng JSON snapshot trong `$transaction` (`/system`, chỉ `ADMIN`). |
+| User | Đăng nhập JWT, khóa 15p sau 5 lần sai (`429`), quên mật khẩu OTP 6 số, sửa hồ sơ, đổi mật khẩu; chỉ `ADMIN` tạo/sửa/đổi vai trò/reset mật khẩu/xóa, chặn tự xóa và xóa Admin cuối cùng. |
+| Book | CRUD + upload ảnh bìa tương thích Vercel, lọc đa tiêu chí, bật/tắt trạng thái bảo trì, gợi ý sách liên quan (`GET /books/:code/related`), xem lịch sử mượn trả và hàng chờ, chặn xóa sách đang mượn hoặc đã có lịch sử. |
+| Reader | CRUD theo 3 nhóm (`Sinh viên`, `Giảng viên`, `Độc giả tự do`), kiểm tra trùng Email/Số thẻ, khóa/mở khóa thẻ, hiển thị hạn mức mượn theo `BorrowingPolicyFactory` và tổng nợ phạt, chặn xóa độc giả đã có lịch sử. |
+| Loan | Lập phiếu kiểm tra thẻ hoạt động + nợ phạt + hạn mức + State sách; trả từng cuốn riêng lẻ hoặc trả cả phiếu; tự tính phạt theo `FineStrategyFactory` và cảnh báo hàng chờ; gia hạn tối đa 2 lần; hủy phiếu trong 10 phút đầu; in biên lai `@media print`. |
+| Reservation | Đặt trước từ danh mục hoặc Cổng Độc Giả (chặn sách bảo trì), quản lý hàng chờ (`/reservations`), gửi thông báo đa kênh (`NotificationDispatcherService`), chuyển thẳng thành phiếu mượn (`POST /reservations/:id/fulfill`), hủy và xóa. |
+| Fine | Tự động sinh khi trả trễ hoặc hư hỏng, công cụ ước tính (`POST /fines/calculate`), tạo thủ công, xác nhận thu tiền (`PATCH /fines/:id/paid`), miễn/xóa khoản phạt chưa thu (chặn xóa phạt đã thu). |
+| Supplier | CRUD, tìm kiếm và lọc trạng thái, bật/tắt hợp tác, xem danh sách đầu sách đang cung cấp. |
+| Notification | Tự sinh qua Observer Pattern, tạo thông báo nội bộ, quét gửi nhắc hạn trả sách trước 3 ngày (`POST /notifications/send-due-reminders`), đánh dấu đã đọc (1 hoặc tất cả), xóa. |
+| AuditLog | Tự ghi mọi thao tác nghiệp vụ qua Observer Pattern, tìm kiếm và lọc theo hành động, xuất CSV. |
+| Report và System | KPI thực tế từ PostgreSQL, lọc từ ngày đến ngày và thể loại, 3 biểu đồ Chart.js, Top 5 sách và độc giả, danh sách quá hạn, xuất CSV và In/PDF; Backup/Restore JSON trong `$transaction` (`/system`, chỉ `ADMIN`). |
 
----
+## 7. Đối chiếu báo cáo gốc (`BaoCaoDoAn_HeTHongThuVien.docx`) và phần nâng cấp
 
-## 7. Đối Chiếu Báo Cáo Đồ Án Gốc (`BaoCaoDoAn_HeTHongThuVien.docx`) & Nâng Cấp
-
-| Hạng mục từ `BaoCaoDoAn_HeTHongThuVien.docx` | Hiện trạng bản cũ (React Vite + Laravel + MySQL) | Nâng cấp ở bản phục dựng (Next.js 15 + NestJS 11 + NeonDB + Vercel) |
+| Hạng mục từ `BaoCaoDoAn_HeTHongThuVien.docx` | Bản cũ (React Vite + Laravel + MySQL) | Bản phục dựng (Next.js 15 + NestJS 11 + NeonDB + Vercel) |
 | --- | --- | --- |
-| **UC-01 / RQ-05**: Bảo mật đăng nhập, OTP quên mật khẩu & chống brute-force | Chỉ lưu `localStorage`, không có JWT Guard, chưa có OTP quên mật khẩu | JWT stateless + `bcryptjs` + khóa 15 phút sau 5 lần sai (`429`) + luồng **Quên mật khẩu qua OTP 6 số** (`/forgot-password`). |
-| **UC-02 / RQ-15**: Tạo phiếu mượn & hủy trong 10p | Chưa kiểm tra hạn mức/nợ phạt, chưa có bảng 5 phiếu gần nhất, chưa có hủy trong 10p | Tìm nhanh sách sẵn sàng, bảng **5 phiếu gần nhất**, kiểm tra nợ phạt & hạn mức (`BorrowingPolicyFactory`), hủy trong 10p (`DELETE /api/loans/:id`). *(Phạm vi thuần phần mềm — không nhúng phần cứng quét mã vạch).* |
-| **UC-03 / TC03 / RQ-12**: Tra cứu sách, hạn trả dự kiến, gợi ý sách | Chưa hiển thị ngày hẹn trả dự kiến, chưa có gợi ý sách liên quan | Hiển thị ngày **Dự kiến trả** khi sách đang mượn, phân trang 10 sách/trang, Bảng ↔ Lưới ảnh bìa, xuất CSV, **Gợi ý tài liệu liên quan** (`GET /books/:code/related`). |
-| **UC-04 / TC06 / RQ-19**: Gia hạn sách trực tiếp & trực tuyến | Chưa có độc giả tự gia hạn trực tuyến, chưa chặn khi có người đặt trước | Thủ thư chọn nhanh **7 / 14 / 21 ngày**; độc giả tự gia hạn qua **Cổng Độc Giả (`/portal`)**; áp dụng **State Pattern** & chặn khi có hàng chờ đặt trước. |
-| **UC-05 / TC05**: Trả sách từng cuốn & tự động tính phạt | Chưa hỗ trợ trả từng cuốn riêng lẻ | Hỗ trợ **trả từng cuốn (`POST /loans/:id/return-items`)** hoặc trả cả phiếu; tự động tính phạt theo **Strategy Pattern** & báo hàng chờ đặt trước. |
-| **UC-06 / RQ-23 / TC09**: Báo cáo lọc theo ngày/thể loại & Xuất PDF/CSV | Biểu đồ hardcode số liệu giả | Truy vấn thật từ NeonDB, lọc **Từ ngày — Đến ngày — Thể loại**, 3 biểu đồ Chart.js, Top 5 sách & độc giả, quá hạn, **In / Xuất PDF** & **Xuất CSV**. |
-| **UC-15**: In biên lai phiếu mượn | Chưa có mẫu in biên lai | Nút **In biên lai** tại `/loans/[id]` với layout `@media print` chuẩn (ẩn Sidebar/Header, có khung ký tên). |
-| **UC-16 / UC-18 / RQ-20**: Sao lưu & Khôi phục dữ liệu (Admin) | Chưa có giao diện Backup/Restore | Module `SystemBackupModule` (`GET /system/backup`, `POST /system/restore`) + trang [`frontend/src/app/system/page.tsx`](../frontend/src/app/system/page.tsx) khôi phục JSON snapshot trong `$transaction`. |
-| **RQ-09**: Nhắc hạn trả sách trước 3 ngày | Chưa có quét & gửi nhắc hạn | Endpoint `POST /api/notifications/send-due-reminders` + nút **Nhắc hạn trả (3 ngày)** trên `/notifications`. |
-| **RQ-12 / RQ-18**: Cổng Độc Giả & Phân quyền 3 lớp RBAC | Chưa có Cổng Độc Giả tự phục vụ | Phân quyền `ADMIN` / `LIBRARIAN` / `READER`; **Cổng Độc Giả (`/portal`)** đăng nhập bằng Email + Số thẻ, đặt trước, tự gia hạn và nhận **gợi ý sách cá nhân hóa**. |
-| **Hiệu năng Cloud (Vercel + NeonDB)** | Region `iad1` gọi sang NeonDB Singapore tốn 4–5s | Ghim `"regions": ["sin1"]` (Singapore) cho cả Backend & Frontend, JWT stateless, gộp truy vấn `groupBy`, cache badge thông báo. |
+| UC-01 / RQ-05: Đăng nhập, OTP quên mật khẩu và chống brute-force | Chỉ lưu `localStorage`, không có JWT Guard, chưa có OTP quên mật khẩu | JWT stateless + `bcryptjs` + khóa 15p sau 5 lần sai (`429`) + quên mật khẩu qua OTP 6 số (`/forgot-password`). |
+| UC-02 / RQ-15: Tạo phiếu mượn và hủy trong 10p | Chưa kiểm tra hạn mức hoặc nợ phạt, chưa có bảng 5 phiếu gần nhất, chưa có hủy trong 10p | Tìm nhanh sách sẵn sàng, bảng 5 phiếu gần nhất, kiểm tra nợ phạt và hạn mức (`BorrowingPolicyFactory`), hủy trong 10p (`DELETE /api/loans/:id`). Không nhúng phần cứng quét mã vạch. |
+| UC-03 / TC03 / RQ-12: Tra cứu sách, hạn trả dự kiến, gợi ý sách | Chưa hiện ngày hẹn trả dự kiến, chưa có gợi ý sách liên quan | Hiện ngày dự kiến trả khi sách đang mượn, phân trang 10 sách/trang, chuyển Bảng và Lưới ảnh bìa, xuất CSV, gợi ý tài liệu liên quan (`GET /books/:code/related`). |
+| UC-04 / TC06 / RQ-19: Gia hạn trực tiếp và trực tuyến | Chưa có độc giả tự gia hạn trực tuyến, chưa chặn khi có người đặt trước | Thủ thư chọn nhanh 7, 14 hoặc 21 ngày; độc giả tự gia hạn tại `/portal`; kiểm tra `LoanStateFactory` và chặn khi có người đặt trước. |
+| UC-05 / TC05: Trả sách từng cuốn và tính phạt | Chưa hỗ trợ trả lẻ từng cuốn trong phiếu | Hỗ trợ trả từng cuốn (`POST /loans/:id/return-items`) hoặc trả cả phiếu; tính phạt theo `FineStrategyFactory` và báo hàng chờ đặt trước. |
+| UC-06 / RQ-23 / TC09: Báo cáo lọc ngày/thể loại và Xuất PDF/CSV | Biểu đồ dùng số liệu tĩnh | Truy vấn PostgreSQL thật, lọc từ ngày đến ngày và thể loại, 3 biểu đồ Chart.js, Top 5 sách/độc giả, quá hạn, In/PDF và Xuất CSV. |
+| UC-15: In biên lai phiếu mượn | Chưa có mẫu in biên lai | Nút In biên lai tại `/loans/[id]` với CSS `@media print` (ẩn Sidebar/Header, có khung ký tên). |
+| UC-16 / UC-18 / RQ-20: Sao lưu và khôi phục dữ liệu | Chưa có giao diện Backup/Restore | `SystemBackupModule` (`GET /system/backup`, `POST /system/restore`) và trang [`frontend/src/app/system/page.tsx`](../frontend/src/app/system/page.tsx) khôi phục JSON snapshot trong `$transaction`. |
+| RQ-09: Nhắc hạn trả sách trước 3 ngày | Chưa có chức năng quét và gửi nhắc hạn | Endpoint `POST /api/notifications/send-due-reminders` và nút nhắc hạn 3 ngày trên `/notifications`. |
+| RQ-12 / RQ-18: Cổng độc giả và RBAC 3 tầng | Chưa có cổng độc giả tự phục vụ và chưa chặn API nhân sự | Phân quyền `ADMIN` / `LIBRARIAN` / `READER` bằng `RolesGuard`; Cổng Độc Giả (`/portal`) tra cứu, đặt trước, tự gia hạn và gợi ý sách cá nhân. |
+| Hiệu năng Vercel và NeonDB | Region mặc định `iad1` gọi về NeonDB Singapore mất 4-5 giây | Ghim `"regions": ["sin1"]` cho cả Backend và Frontend, JWT stateless, gộp truy vấn `groupBy`, cache badge thông báo. |
 
----
+## 8. Tài liệu liên quan
 
-## 8. Liên Kết Tài Liệu Liên Quan
-
-- [Đặc tả Use Cases & Luồng Nghiệp Vụ (Workflows)](./USE_CASES_AND_WORKFLOWS.md)
-- [Đặc tả REST API & Ma trận Phân quyền RBAC](./API_SPECIFICATION.md)
-- [Báo cáo Kiểm thử Tự động & QA](./qa/test-report.md)
+- [Đặc tả Use Cases và luồng nghiệp vụ](./USE_CASES_AND_WORKFLOWS.md)
+- [Đặc tả REST API và ma trận phân quyền](./API_SPECIFICATION.md)
+- [Báo cáo kiểm thử tự động và QA](./qa/test-report.md)
 - [Architecture Decision Records (ADRs)](./adr/0001-ooad-core-patterns-nestjs.md)
-- [Hướng dẫn Cài đặt, Deploy Vercel & Kịch bản Demo](./guides/deployment-and-demo-guide.md)
+- [Hướng dẫn cài đặt, deploy Vercel và kịch bản demo](./guides/deployment-and-demo-guide.md)

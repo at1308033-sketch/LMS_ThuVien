@@ -4,9 +4,9 @@ import { AuthProvider } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
 
 export const metadata: Metadata = {
-  title: 'LMS Thư Viện — Hệ thống Quản lý Thư viện',
+  title: 'LMS Thư Viện - Quản lý Thư viện',
   description:
-    'Hệ thống Quản lý Thư viện hiện đại (Next.js + NestJS + NeonDB) cho môn Thiết kế Hệ thống Hướng Đối Tượng',
+    'Hệ thống quản lý kho sách, bạn đọc, mượn trả và đặt trước tài liệu thư viện.',
 };
 
 export default function RootLayout({

@@ -56,27 +56,24 @@ export default function LoginPage() {
           <div>
             <h1 className="font-bold text-lg">LMS Thư Viện</h1>
             <p className="text-xs text-slate-400">
-              Hệ thống Quản lý Thư viện Hướng Đối Tượng
+              Cổng quản trị và tra cứu tài liệu
             </p>
           </div>
         </div>
 
-        <div className="relative space-y-6 max-w-md">
-          <span className="inline-flex px-3 py-1 rounded-full bg-blue-500/20 text-blue-300 text-xs font-semibold border border-blue-500/30">
-            Next.js 15 + NestJS 11 + NeonDB (Singapore)
-          </span>
+        <div className="relative space-y-5 max-w-md">
           <h2 className="text-4xl font-bold leading-tight">
-            Quản trị thư viện hiện đại, chuẩn kiến trúc SOLID & Design Patterns.
+            Quản lý thư viện tập trung, dễ theo dõi và tra cứu nhanh.
           </h2>
           <p className="text-slate-300 text-sm leading-relaxed">
-            Hỗ trợ đầy đủ 2 phân hệ: Cổng Quản trị (Admin / Thủ thư) và Cổng Độc
-            Giả trực tuyến (tra cứu, đặt trước, tự gia hạn, gợi ý tài liệu thông
-            minh) cùng sao lưu/khôi phục dữ liệu thời gian thực.
+            Phục vụ nghiệp vụ thủ thư tại quầy từ quản lý kho sách, lập phiếu
+            mượn trả, thu phạt đến sao lưu dữ liệu, đồng thời hỗ trợ độc giả tự
+            tra cứu, đặt trước và gia hạn trực tuyến.
           </p>
         </div>
 
         <p className="relative text-xs text-slate-500">
-          Đồ án môn Thiết kế Hệ thống Hướng Đối Tượng — HCMUTE
+          Thư viện Trung tâm - Hệ thống Quản lý Thư viện
         </p>
       </div>
 
@@ -215,7 +212,7 @@ export default function LoginPage() {
 
           <div className="pt-4 border-t border-slate-100 space-y-2">
             <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Tài khoản seed mẫu
+              Tài khoản dùng thử
             </p>
             {mode === 'staff' ? (
               <div className="grid grid-cols-2 gap-2">
@@ -227,7 +224,7 @@ export default function LoginPage() {
                   }}
                   className="text-left p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 hover:bg-blue-50/50 transition"
                 >
-                  <p className="text-xs font-bold text-slate-800">Admin / IT</p>
+                  <p className="text-xs font-bold text-slate-800">Quản trị viên</p>
                   <p className="text-[11px] text-slate-500 truncate">
                     admin@library.vn
                   </p>

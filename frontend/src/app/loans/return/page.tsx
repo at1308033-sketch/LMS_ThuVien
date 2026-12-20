@@ -136,7 +136,7 @@ export default function ReturnBookPage() {
   return (
     <AppShell
       title="Trả sách & Tính phạt tự động"
-      subtitle="Hỗ trợ trả từng cuốn sách riêng lẻ (UC-05) và tự động tính phí trễ hạn/hư hỏng qua Strategy Pattern"
+      subtitle="Cho phép trả từng cuốn trong phiếu nhiều sách và tự tính phí trễ hạn, hư hỏng"
       actions={
         <Link href="/loans" className="btn-secondary">
           <ArrowLeft className="w-4 h-4" /> Danh sách phiếu
@@ -266,7 +266,7 @@ export default function ReturnBookPage() {
               {preview && (
                 <div className="p-4 rounded-xl bg-slate-50 border border-slate-200 space-y-2 text-sm">
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Chiến lược áp dụng:</span>
+                    <span className="text-slate-500">Mức áp dụng:</span>
                     <span className="font-semibold text-slate-900">
                       {preview.strategyName}
                     </span>

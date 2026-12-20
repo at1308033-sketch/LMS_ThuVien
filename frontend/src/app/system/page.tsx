@@ -107,8 +107,8 @@ export default function SystemBackupPage() {
 
   return (
     <AppShell
-      title="Sao lưu & Khôi phục dữ liệu (Admin / IT)"
-      subtitle="UC-16 & UC-18: Xuất snapshot JSON từ NeonDB và khôi phục an toàn qua Transaction"
+      title="Sao lưu & Khôi phục dữ liệu"
+      subtitle="Xuất bản sao lưu JSON và khôi phục dữ liệu toàn hệ thống"
       actions={
         isAdmin ? (
           <button type="button" onClick={loadStats} className="btn-secondary">
@@ -121,10 +121,10 @@ export default function SystemBackupPage() {
         <div className="card-surface p-10 text-center space-y-3 max-w-lg mx-auto">
           <ShieldAlert className="w-10 h-10 text-rose-500 mx-auto" />
           <h3 className="text-lg font-bold text-slate-900">
-            Chỉ dành cho Quản trị viên (Admin / IT)
+            Chỉ dành cho Quản trị viên
           </h3>
           <p className="text-sm text-slate-500">
-            Tính năng Sao lưu & Khôi phục dữ liệu được bảo vệ bởi RBAC.
+            Chỉ tài khoản Quản trị viên mới có quyền sao lưu và khôi phục dữ liệu.
           </p>
         </div>
       ) : loading ? (
@@ -145,7 +145,7 @@ export default function SystemBackupPage() {
                     {stats?.database}
                   </h3>
                   <p className="text-xs text-slate-500">
-                    Serverless Region: <strong>{stats?.region}</strong> • Tổng{' '}
+                    Máy chủ: <strong>{stats?.region}</strong> • Tổng{' '}
                     <strong>{stats?.totalRecords}</strong> bản ghi
                   </p>
                 </div>
@@ -157,7 +157,7 @@ export default function SystemBackupPage() {
                 className="btn-primary"
               >
                 <Download className="w-4 h-4" />
-                {backingUp ? 'Đang xuất snapshot...' : 'Tải bản sao lưu JSON (Backup)'}
+                {backingUp ? 'Đang tạo bản sao lưu...' : 'Tải bản sao lưu JSON'}
               </button>
             </div>
 
@@ -184,12 +184,11 @@ export default function SystemBackupPage() {
           <div className="card-surface p-6 space-y-4">
             <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
               <Upload className="w-4 h-4 text-blue-600" /> Khôi phục dữ liệu từ file
-              Backup JSON (UC-18)
+              sao lưu JSON
             </h3>
             <p className="text-sm text-slate-500">
-              Chọn file `.json` đã sao lưu trước đó. Hệ thống sẽ thực hiện upsert an
-              toàn trong 1 transaction theo đúng thứ tự khóa ngoại (Suppliers → Books
-              → Readers → Loans → LoanItems → Fines → Reservations).
+              Chọn file .json đã sao lưu trước đó. Hệ thống sẽ cập nhật đồng bộ dữ liệu
+              theo thứ tự các bảng liên kết trong một giao dịch an toàn.
             </p>
 
             <input
@@ -227,7 +226,7 @@ export default function SystemBackupPage() {
       <ConfirmModal
         open={confirmOpen}
         title="Xác nhận khôi phục dữ liệu hệ thống?"
-        description="Hệ thống sẽ đồng bộ (upsert) toàn bộ bản ghi từ file sao lưu vào NeonDB. Dữ liệu trùng mã sẽ được cập nhật theo bản sao lưu."
+        description="Hệ thống sẽ đồng bộ toàn bộ bản ghi từ file sao lưu vào cơ sở dữ liệu. Dữ liệu trùng mã sẽ được cập nhật theo bản sao lưu."
         confirmLabel="Khôi phục ngay"
         variant="danger"
         loading={restoring}

@@ -101,8 +101,8 @@ export default function UsersPage() {
 
   return (
     <AppShell
-      title="Quản lý nhân sự & phân quyền (RBAC)"
-      subtitle="Quản trị tài khoản Admin và Thủ thư — bảo vệ bởi RolesGuard ở Backend"
+      title="Quản lý nhân sự"
+      subtitle="Quản trị tài khoản Quản trị viên và Thủ thư trong hệ thống"
       actions={
         isAdmin ? (
           <button type="button" onClick={openCreate} className="btn-primary">
@@ -119,7 +119,7 @@ export default function UsersPage() {
           </h3>
           <p className="text-sm text-slate-500">
             Chức năng quản lý tài khoản nhân sự chỉ dành cho vai trò{' '}
-            <strong>Admin</strong> (RBAC).
+            <strong>Admin</strong>.
           </p>
         </div>
       ) : (

@@ -97,7 +97,7 @@ export default function NotificationsPage() {
   return (
     <AppShell
       title="Trung tâm thông báo"
-      subtitle="Thông báo hệ thống phát sinh tự động qua Observer Pattern và thông báo nội bộ"
+      subtitle="Thông báo hệ thống tự động và tin nhắn nội bộ"
       actions={
         <div className="flex flex-wrap items-center gap-2">
           <button
@@ -105,7 +105,7 @@ export default function NotificationsPage() {
             disabled={sendingReminders}
             onClick={handleSendDueReminders}
             className="btn-secondary text-xs sm:text-sm"
-            title="Quét phiếu sắp đến hạn trong 3 ngày (RQ-09)"
+            title="Quét và nhắc các phiếu sắp đến hạn trong 3 ngày"
           >
             <Send className="w-4 h-4" />
             {sendingReminders ? 'Đang gửi...' : 'Nhắc hạn trả (3 ngày)'}

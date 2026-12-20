@@ -49,7 +49,7 @@ export default function LoansPage() {
   return (
     <AppShell
       title="Quản lý mượn trả"
-      subtitle="Theo dõi phiếu mượn, trả sách, gia hạn và kiểm soát vòng đời trạng thái"
+      subtitle="Theo dõi phiếu mượn, trả sách và gia hạn"
       actions={
         <div className="flex items-center gap-2">
           <Link href="/loans/create" className="btn-primary text-xs sm:text-sm">
