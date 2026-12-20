@@ -142,8 +142,8 @@ flowchart LR
     NEON[("NeonDB Managed PostgreSQL (ap-southeast-1 Singapore)")]
 
     CLIENT -->|HTTPS Web App| V_FE
-    CLIENT -->|HTTPS REST API / Bearer JWT| V_BE
-    V_BE -->|Pooled PgBouncer SSL (DATABASE_URL)| NEON
+    CLIENT -->|HTTPS REST API + Bearer JWT| V_BE
+    V_BE -->|Pooled PgBouncer SSL| NEON
 ```
 
 ## 3. Thiết kế hướng đối tượng (Pure OOP, SOLID và Design Patterns)
@@ -306,30 +306,30 @@ Hệ thống tách 3 vòng đời trạng thái riêng cho `BorrowRequest`, `Bor
 stateDiagram-v2
     state "BorrowRequest (Yeu cau muon)" as REQ {
         [*] --> PENDING
-        PENDING --> APPROVED : "Thu thu duyet & giu ban sao"
-        PENDING --> REJECTED : "Thu thu tu choi (kem ly do)"
-        PENDING --> CANCELLED : "HS/GV tu huy"
+        PENDING --> APPROVED : Thu thu duyet va giu ban sao
+        PENDING --> REJECTED : Thu thu tu choi kem ly do
+        PENDING --> CANCELLED : HS hoac GV tu huy
     }
 
     state "BorrowTransaction (Phieu muon)" as TX {
         [*] --> BORROWED
-        BORROWED --> OVERDUE : "Qua dueDate"
-        BORROWED --> RETURNED : "Da tra het sach"
-        OVERDUE --> RETURNED : "Hoan tra sach qua han"
-        BORROWED --> LOST : "Mat toan bo sach"
-        OVERDUE --> LOST : "Mat toan bo sach"
+        BORROWED --> OVERDUE : Qua dueDate
+        BORROWED --> RETURNED : Da tra het sach
+        OVERDUE --> RETURNED : Hoan tra sach qua han
+        BORROWED --> LOST : Mat toan bo sach
+        OVERDUE --> LOST : Mat toan bo sach
     }
 
     state "BookCopy (Ban sao vat ly)" as COPY {
         [*] --> AVAILABLE
-        AVAILABLE --> RESERVED : "Duyet BorrowRequest"
-        RESERVED --> AVAILABLE : "Huy giu cho"
-        AVAILABLE --> BORROWED : "Muon truc tiep"
-        RESERVED --> BORROWED : "Giao sach theo phieu"
-        BORROWED --> AVAILABLE : "Tra sach (GOOD / WORN)"
-        BORROWED --> DAMAGED : "Tra hong (DAMAGED)"
-        BORROWED --> LOST : "Bao mat (LOST)"
-        DAMAGED --> AVAILABLE : "Phuc hoi ban sao"
+        AVAILABLE --> RESERVED : Duyet BorrowRequest
+        RESERVED --> AVAILABLE : Huy giu cho
+        AVAILABLE --> BORROWED : Muon truc tiep
+        RESERVED --> BORROWED : Giao sach theo phieu
+        BORROWED --> AVAILABLE : Tra sach GOOD hoac WORN
+        BORROWED --> DAMAGED : Tra hong DAMAGED
+        BORROWED --> LOST : Bao mat LOST
+        DAMAGED --> AVAILABLE : Phuc hoi ban sao
     }
 ```
 
