@@ -32,8 +32,10 @@ Mỗi tài khoản (`User`) gắn với một hoặc nhiều vai trò (`Role`) t
 | --- | --- | :---: | :---: | :---: | :---: |
 | `auth:profile` | Xem/sửa hồ sơ cá nhân, đổi mật khẩu | X | X | X | X |
 | `user:manage` | Tạo/khóa tài khoản, gán Role/Permission | X | - | - | - |
-| `academic:manage` | Quản lý Năm học, Khối, Lớp, HS, GV | X | Xem | - | - |
-| `policy:manage` | Cấu hình hạn mức mượn, số ngày mượn, gia hạn | X | Xem | - | - |
+| `academic:read` | Xem Năm học, Khối, Lớp, HS, GV | X | X | - | - |
+| `academic:manage` | Tạo/sửa Năm học, Khối, Lớp, HS, GV (và Bulk Import) | X | - | - | - |
+| `policy:read` | Xem hạn mức mượn, số ngày mượn, gia hạn | X | X | - | - |
+| `policy:manage` | Cấu hình hạn mức mượn, số ngày mượn, gia hạn | X | - | - | - |
 | `catalog:read` | Tra cứu đầu sách, tác giả, NXB, thể loại | X | X | X | X |
 | `catalog:manage` | Tạo/sửa/ẩn Đầu sách, Tác giả, NXB, Thể loại | - | X | - | - |
 | `inventory:manage` | Thêm/cập nhật bản sao (`BookCopy`), tình trạng vật lý | - | X | - | - |
@@ -41,7 +43,8 @@ Mỗi tài khoản (`User`) gắn với một hoặc nhiều vai trò (`Role`) t
 | `borrow-request:review` | Duyệt / từ chối `BorrowRequest` | - | X | - | - |
 | `circulation:checkout` | Giao sách, tạo `BorrowTransaction` | - | X | - | - |
 | `circulation:return` | Xác nhận trả sách, ghi nhận hỏng/mất | - | X | - | - |
-| `circulation:renew` | Yêu cầu gia hạn (GV/HS gửi) và duyệt gia hạn (Thủ thư) | - | Duyệt | Gửi/Xem | Gửi/Xem |
+| `circulation:renew-request` | Gửi đề nghị gia hạn mượn sách | - | - | X | X |
+| `circulation:renew-review` | Duyệt / từ chối đề nghị gia hạn mượn sách | - | X | - | - |
 | `circulation:read-own` | Xem giao dịch và lịch sử mượn trả của bản thân | - | - | X | X |
 | `circulation:read-all` | Xem toàn bộ giao dịch mượn trả, danh sách quá hạn | X | X | - | - |
 | `notification:read-own` | Đọc thông báo cá nhân | X | X | X | X |

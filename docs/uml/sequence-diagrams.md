@@ -363,7 +363,7 @@ sequenceDiagram
 
 ## 7. Sequence 7 (`UC-12`): Gửi yêu cầu và duyệt gia hạn sách
 
-Luồng gia hạn phối hợp `DocGia (Student/Teacher)`, `ThuThu (Librarian)`, `LibraryUI`, `CirculationController`, `CirculationService`, `PolicyRepository`, `BorrowTransactionRepository`, `BorrowRequestRepository`, `BorrowTransactionEntity` và `EventEmitter`, phân tách quyền gửi (`circulation:renew`) và quyền duyệt (`circulation:renew-review`). Quy trình đi qua 2 bước: (A) `Student` hoặc `Teacher` gửi đề nghị gia hạn (`renewalRequestStatus = PENDING`) và hệ thống báo cho Thủ thư; (B) Thủ thư kiểm tra `BR-06` (`Borrowed`, `renewCount < policy.maxRenewals`, không có `BorrowRequest Approved` đang chờ giữ sách) để duyệt (`APPROVED`, cộng `dueDate` và tăng `renewCount`) hoặc từ chối (`REJECTED`) kèm thông báo và `AuditLog`.
+Luồng gia hạn phối hợp `DocGia (Student/Teacher)`, `ThuThu (Librarian)`, `LibraryUI`, `CirculationController`, `CirculationService`, `PolicyRepository`, `BorrowTransactionRepository`, `BorrowRequestRepository`, `BorrowTransactionEntity` và `EventEmitter`, phân tách quyền gửi (`circulation:renew-request`) và quyền duyệt (`circulation:renew-review`). Quy trình đi qua 2 bước: (A) `Student` hoặc `Teacher` gửi đề nghị gia hạn (`renewalRequestStatus = PENDING`) và hệ thống báo cho Thủ thư; (B) Thủ thư kiểm tra `BR-06` (`Borrowed`, `renewCount < policy.maxRenewals`, không có `BorrowRequest Approved` đang chờ giữ sách) để duyệt (`APPROVED`, cộng `dueDate` và tăng `renewCount`) hoặc từ chối (`REJECTED`) kèm thông báo và `AuditLog`.
 
 ```mermaid
 sequenceDiagram
