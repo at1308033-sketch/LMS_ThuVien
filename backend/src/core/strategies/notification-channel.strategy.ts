@@ -1,13 +1,17 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { NotificationType } from '@prisma/client';
+import { NotificationType as PrismaNotificationType } from '@prisma/client';
 import * as nodemailer from 'nodemailer';
 import { PrismaService } from '../../prisma/prisma.service';
-import { DomainIdFactory } from '../factories/domain-id.factory';
+import { NotificationType } from '../domain/enums/library.enums';
 
 export interface NotificationDispatchPayload {
+  userId: string;
   title: string;
   message: string;
   type?: NotificationType;
+  eventType?: string;
+  referenceType?: string;
+  referenceId?: string;
   recipientEmail?: string;
   htmlBody?: string;
 }
@@ -18,9 +22,6 @@ export interface NotificationDispatchResult {
   detail?: string;
 }
 
-/**
- * Strategy Pattern for multi-channel notification delivery (In-App, Email).
- */
 export interface INotificationChannelStrategy {
   readonly channelName: string;
   send(payload: NotificationDispatchPayload): Promise<NotificationDispatchResult>;
@@ -30,18 +31,18 @@ export interface INotificationChannelStrategy {
 export class InAppNotificationStrategy implements INotificationChannelStrategy {
   readonly channelName = 'in_app';
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly idFactory: DomainIdFactory,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   async send(payload: NotificationDispatchPayload): Promise<NotificationDispatchResult> {
     await this.prisma.notification.create({
       data: {
-        id: this.idFactory.createId('NT'),
+        userId: payload.userId,
         title: payload.title,
         message: payload.message,
-        type: payload.type ?? NotificationType.INFO,
+        type: ((payload.type as string) ?? PrismaNotificationType.INFO) as PrismaNotificationType,
+        eventType: payload.eventType ?? 'SYSTEM',
+        referenceType: payload.referenceType,
+        referenceId: payload.referenceId,
         isRead: false,
       },
     });
@@ -86,7 +87,7 @@ export class EmailNotificationStrategy implements INotificationChannelStrategy {
       });
 
       await transporter.sendMail({
-        from: process.env.SMTP_FROM || 'LMS ThuVien <no-reply@library.vn>',
+        from: process.env.SMTP_FROM || 'Thư viện Trường học <no-reply@schoollib.vn>',
         to: payload.recipientEmail,
         subject: payload.title,
         text: payload.message,
@@ -94,7 +95,7 @@ export class EmailNotificationStrategy implements INotificationChannelStrategy {
       });
 
       return { channel: this.channelName, sent: true };
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error(`Email dispatch failed: ${error?.message}`);
       return {
         channel: this.channelName,

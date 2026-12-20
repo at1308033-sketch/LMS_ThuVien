@@ -1,40 +1,35 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { OnEvent } from '@nestjs/event-emitter';
+import { NotificationType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
-import { DomainIdFactory } from '../factories/domain-id.factory';
 import {
   AuditEventPayload,
   DomainEvents,
   NotificationEventPayload,
 } from './domain-events';
 
-/**
- * Observer Pattern (Concrete Subscribers):
- * Decouples cross-cutting Audit Logging & In-App Notifications from core business services (SRP).
- */
 @Injectable()
 export class DomainEventListeners {
   private readonly logger = new Logger(DomainEventListeners.name);
 
-  constructor(
-    private readonly prisma: PrismaService,
-    private readonly idFactory: DomainIdFactory,
-  ) {}
+  constructor(private readonly prisma: PrismaService) {}
 
   @OnEvent(DomainEvents.AUDIT_RECORDED)
   async handleAuditEvent(payload: AuditEventPayload): Promise<void> {
     try {
       await this.prisma.auditLog.create({
         data: {
-          id: this.idFactory.createId('AL'),
+          actorUserId: payload.actorUserId ?? undefined,
+          actorEmail: payload.actorEmail ?? undefined,
           action: payload.action,
-          details: payload.details,
-          actorName: payload.actorName || 'System',
-          actorEmail: payload.actorEmail,
-          userId: payload.userId,
+          entityType: payload.entityType || 'SYSTEM',
+          entityId: payload.entityId ?? undefined,
+          oldValues: (payload.oldValues as Prisma.InputJsonValue) ?? undefined,
+          newValues: (payload.newValues as Prisma.InputJsonValue) ?? undefined,
+          ipAddress: payload.ipAddress ?? undefined,
         },
       });
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error(`Failed to persist audit log: ${error?.message}`);
     }
   }
@@ -42,16 +37,20 @@ export class DomainEventListeners {
   @OnEvent(DomainEvents.NOTIFICATION_CREATED)
   async handleNotificationEvent(payload: NotificationEventPayload): Promise<void> {
     try {
+      if (!payload.userId) return;
       await this.prisma.notification.create({
         data: {
-          id: this.idFactory.createId('NT'),
+          userId: payload.userId,
+          type: (payload.type as NotificationType) ?? NotificationType.INFO,
+          eventType: payload.eventType || 'SYSTEM',
           title: payload.title,
           message: payload.message,
-          type: payload.type,
+          referenceType: payload.referenceType ?? undefined,
+          referenceId: payload.referenceId ?? undefined,
           isRead: false,
         },
       });
-    } catch (error) {
+    } catch (error: any) {
       this.logger.error(`Failed to persist notification: ${error?.message}`);
     }
   }

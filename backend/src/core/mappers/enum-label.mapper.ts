@@ -1,169 +1,46 @@
-import {
-  BookStatus,
-  FineStatus,
-  LoanStatus,
-  NotificationType,
-  ReaderStatus,
-  ReaderType,
-  ReservationStatus,
-  SupplierStatus,
-  UserRole,
-} from '@prisma/client';
-
-/**
- * Bidirectional Mapper between strongly-typed PostgreSQL Enums and Vietnamese UI labels.
- * Keeps DB integrity strict while staying 100% compatible with Vietnamese UI conventions.
- */
-export const BookStatusMapper = {
-  toLabel(status: BookStatus): string {
-    switch (status) {
-      case BookStatus.AVAILABLE:
-        return 'Sẵn sàng';
-      case BookStatus.BORROWED:
-        return 'Đang mượn';
-      case BookStatus.MAINTENANCE:
-        return 'Bảo trì';
-    }
-  },
-  fromInput(input?: string): BookStatus {
-    const norm = (input || '').trim().toLowerCase();
-    if (norm === 'borrowed' || norm === 'đang mượn' || norm === 'dang muon') {
-      return BookStatus.BORROWED;
-    }
-    if (norm === 'maintenance' || norm === 'bảo trì' || norm === 'bao tri') {
-      return BookStatus.MAINTENANCE;
-    }
-    return BookStatus.AVAILABLE;
-  },
+export const BOOK_COPY_STATUS_LABELS: Record<string, string> = {
+  AVAILABLE: 'Sẵn sàng',
+  RESERVED: 'Đang giữ chỗ',
+  BORROWED: 'Đang mượn',
+  DAMAGED: 'Hư hỏng',
+  LOST: 'Thất lạc',
 };
 
-export const ReaderTypeMapper = {
-  toLabel(type: ReaderType): string {
-    switch (type) {
-      case ReaderType.STUDENT:
-        return 'Sinh viên';
-      case ReaderType.LECTURER:
-        return 'Giảng viên';
-      case ReaderType.PUBLIC:
-        return 'Độc giả tự do';
-    }
-  },
-  fromInput(input?: string): ReaderType {
-    const norm = (input || '').trim().toLowerCase();
-    if (norm === 'lecturer' || norm === 'giảng viên' || norm === 'giang vien') {
-      return ReaderType.LECTURER;
-    }
-    if (norm === 'public' || norm === 'độc giả tự do' || norm === 'khach') {
-      return ReaderType.PUBLIC;
-    }
-    return ReaderType.STUDENT;
-  },
+export const PHYSICAL_CONDITION_LABELS: Record<string, string> = {
+  GOOD: 'Tốt',
+  WORN: 'Cũ nhẹ',
+  DAMAGED: 'Hư hỏng',
+  LOST: 'Mất',
 };
 
-export const ReaderStatusMapper = {
-  toLabel(status: ReaderStatus): string {
-    return status === ReaderStatus.LOCKED ? 'Đã khóa' : 'Hoạt động';
-  },
-  fromInput(input?: string): ReaderStatus {
-    const norm = (input || '').trim().toLowerCase();
-    if (norm === 'locked' || norm === 'đã khóa' || norm === 'da khoa') {
-      return ReaderStatus.LOCKED;
-    }
-    return ReaderStatus.ACTIVE;
-  },
+export const BORROW_REQUEST_STATUS_LABELS: Record<string, string> = {
+  PENDING: 'Chờ duyệt',
+  APPROVED: 'Đã duyệt',
+  REJECTED: 'Từ chối',
+  CANCELLED: 'Đã hủy',
 };
 
-export const LoanStatusMapper = {
-  toLabel(status: LoanStatus): string {
-    switch (status) {
-      case LoanStatus.BORROWED:
-        return 'Đang mượn';
-      case LoanStatus.OVERDUE:
-        return 'Quá hạn';
-      case LoanStatus.RETURNED:
-        return 'Đã trả';
-    }
-  },
-  fromInput(input?: string): LoanStatus {
-    const norm = (input || '').trim().toLowerCase();
-    if (norm === 'returned' || norm === 'đã trả' || norm === 'da tra') {
-      return LoanStatus.RETURNED;
-    }
-    if (norm === 'overdue' || norm === 'quá hạn' || norm === 'qua han') {
-      return LoanStatus.OVERDUE;
-    }
-    return LoanStatus.BORROWED;
-  },
+export const BORROW_TRANSACTION_STATUS_LABELS: Record<string, string> = {
+  BORROWED: 'Đang mượn',
+  OVERDUE: 'Quá hạn',
+  RETURNED: 'Đã trả',
+  LOST: 'Mất sách',
 };
 
-export const FineStatusMapper = {
-  toLabel(status: FineStatus): string {
-    return status === FineStatus.PAID ? 'Đã thu' : 'Chưa thu';
-  },
-  fromInput(input?: string): FineStatus {
-    const norm = (input || '').trim().toLowerCase();
-    if (norm === 'paid' || norm === 'đã thu' || norm === 'da thu') {
-      return FineStatus.PAID;
-    }
-    return FineStatus.UNPAID;
-  },
+export const RENEWAL_STATUS_LABELS: Record<string, string> = {
+  NONE: 'Chưa yêu cầu',
+  PENDING: 'Chờ duyệt gia hạn',
+  APPROVED: 'Đã duyệt gia hạn',
+  REJECTED: 'Từ chối gia hạn',
 };
 
-export const ReservationStatusMapper = {
-  toLabel(status: ReservationStatus): string {
-    switch (status) {
-      case ReservationStatus.PENDING:
-        return 'Chờ nhận';
-      case ReservationStatus.NOTIFIED:
-        return 'Đã thông báo';
-      case ReservationStatus.FULFILLED:
-        return 'Đã nhận sách';
-      case ReservationStatus.CANCELLED:
-        return 'Đã hủy';
-    }
-  },
-  fromInput(input?: string): ReservationStatus {
-    const norm = (input || '').trim().toLowerCase();
-    if (norm === 'notified' || norm === 'đã thông báo') return ReservationStatus.NOTIFIED;
-    if (norm === 'fulfilled' || norm === 'đã nhận sách') return ReservationStatus.FULFILLED;
-    if (norm === 'cancelled' || norm === 'đã hủy') return ReservationStatus.CANCELLED;
-    return ReservationStatus.PENDING;
-  },
+export const EDUCATION_LEVEL_LABELS: Record<string, string> = {
+  PRIMARY: 'Tiểu học (Khối 1-5)',
+  SECONDARY: 'THCS (Khối 6-9)',
 };
 
-export const SupplierStatusMapper = {
-  toLabel(status: SupplierStatus): string {
-    return status === SupplierStatus.PAUSED ? 'Tạm dừng' : 'Đang hợp tác';
-  },
-  fromInput(input?: string): SupplierStatus {
-    const norm = (input || '').trim().toLowerCase();
-    if (norm === 'paused' || norm === 'tạm dừng' || norm === 'tam dung') {
-      return SupplierStatus.PAUSED;
-    }
-    return SupplierStatus.ACTIVE;
-  },
-};
-
-export const NotificationTypeMapper = {
-  toLower(type: NotificationType): string {
-    return type.toLowerCase();
-  },
-  fromInput(input?: string): NotificationType {
-    const norm = (input || '').trim().toUpperCase();
-    if (norm === 'SUCCESS') return NotificationType.SUCCESS;
-    if (norm === 'WARNING') return NotificationType.WARNING;
-    if (norm === 'ERROR') return NotificationType.ERROR;
-    return NotificationType.INFO;
-  },
-};
-
-export const UserRoleMapper = {
-  toLabel(role: UserRole): string {
-    return role === UserRole.ADMIN ? 'admin' : 'librarian';
-  },
-  fromInput(input?: string): UserRole {
-    return (input || '').trim().toUpperCase() === 'ADMIN'
-      ? UserRole.ADMIN
-      : UserRole.LIBRARIAN;
-  },
+export const POLICY_GROUP_LABELS: Record<string, string> = {
+  PRIMARY_STUDENT: 'Học sinh Tiểu học',
+  SECONDARY_STUDENT: 'Học sinh THCS',
+  TEACHER: 'Giáo viên',
 };

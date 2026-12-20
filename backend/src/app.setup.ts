@@ -4,6 +4,7 @@ import { ExpressAdapter, NestExpressApplication } from '@nestjs/platform-express
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import express, { Express } from 'express';
 import { AppModule } from './app.module';
+import { DomainExceptionFilter } from './core/filters/domain-exception.filter';
 import { PrismaExceptionFilter } from './core/filters/prisma-exception.filter';
 
 export function parseAllowedOrigins(): string[] | boolean {
@@ -25,7 +26,7 @@ export function configureNestApp(app: INestApplication): void {
     allowedHeaders: ['Content-Type', 'Authorization', 'Accept'],
   });
 
-  app.useGlobalFilters(new PrismaExceptionFilter());
+  app.useGlobalFilters(new DomainExceptionFilter(), new PrismaExceptionFilter());
 
   app.useGlobalPipes(
     new ValidationPipe({
@@ -36,9 +37,9 @@ export function configureNestApp(app: INestApplication): void {
   );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('LMS Thư Viện API')
+    .setTitle('School Library Management API')
     .setDescription(
-      'Hệ thống Quản lý Thư viện (Object-Oriented System Design — NestJS + Prisma + NeonDB)',
+      'Hệ thống Quản lý Thư viện Trường Tiểu học & THCS (NestJS + Prisma + NeonDB)',
     )
     .setVersion('2.0')
     .addBearerAuth()
