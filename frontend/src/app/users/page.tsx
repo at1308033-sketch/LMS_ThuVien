@@ -1,303 +1,253 @@
 'use client';
 
 import React, { useEffect, useState } from 'react';
-import { Plus, Edit3, Trash2, ShieldAlert, X } from 'lucide-react';
+import { Lock, Plus, ShieldCheck, Unlock } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { ConfirmModal } from '@/components/ConfirmModal';
-import { useAuth } from '@/context/AuthContext';
+import { StatusBadge } from '@/components/StatusBadge';
 import { useToast } from '@/context/ToastContext';
 import { api, getErrorMessage } from '@/services/api';
-import type { StaffUser } from '@/types/lms';
+import type { PermissionRecord, RoleRecord, UserRecord } from '@/types/lms';
 
-export default function UsersPage() {
-  const { user } = useAuth();
+export default function UsersRbacPage() {
   const { showToast } = useToast();
-  const [staff, setStaff] = useState<StaffUser[]>([]);
+  const [users, setUsers] = useState<UserRecord[]>([]);
+  const [roles, setRoles] = useState<RoleRecord[]>([]);
+  const [permissions, setPermissions] = useState<PermissionRecord[]>([]);
   const [loading, setLoading] = useState(true);
-  const [modalOpen, setModalOpen] = useState(false);
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<StaffUser | null>(null);
-  const [deleting, setDeleting] = useState(false);
 
-  const [form, setForm] = useState({
-    name: '',
-    email: '',
-    password: '',
-    role: 'librarian',
-  });
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [fullName, setFullName] = useState('');
+  const [password, setPassword] = useState('123456');
+  const [roleCode, setRoleCode] = useState('LIBRARIAN');
 
-  const isAdmin = user?.role === 'admin';
-
-  const loadData = async () => {
-    if (!isAdmin) {
-      setLoading(false);
-      return;
-    }
+  const loadAll = async () => {
     setLoading(true);
     try {
-      setStaff(await api.getUsers());
+      const [uList, matrix] = await Promise.all([api.getUsers(), api.getRbacMatrix()]);
+      setUsers(uList);
+      setRoles(matrix.roles);
+      setPermissions(matrix.permissions);
     } catch (err) {
-      showToast(getErrorMessage(err, 'Không thể tải danh sách nhân sự'), 'error');
+      showToast(getErrorMessage(err), 'error');
     } finally {
       setLoading(false);
     }
   };
 
   useEffect(() => {
-    if (user) loadData();
-  }, [user]);
+    loadAll();
+  }, []);
 
-  const openCreate = () => {
-    setEditingId(null);
-    setForm({ name: '', email: '', password: '', role: 'librarian' });
-    setModalOpen(true);
-  };
-
-  const openEdit = (u: StaffUser) => {
-    setEditingId(u.id);
-    setForm({ name: u.name, email: u.email, password: '', role: u.role });
-    setModalOpen(true);
-  };
-
-  const handleSave = async (e: React.FormEvent) => {
+  const handleCreateUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     try {
-      if (editingId) {
-        await api.updateUser(editingId, {
-          name: form.name,
-          role: form.role,
-          ...(form.password.trim() ? { password: form.password } : {}),
-        });
-        showToast('Đã cập nhật tài khoản nhân sự', 'success');
-      } else {
-        await api.createUser(form);
-        showToast('Đã tạo tài khoản nhân sự mới', 'success');
-      }
-      setModalOpen(false);
-      await loadData();
+      await api.createUser({
+        username,
+        email,
+        fullName,
+        password,
+        roleCodes: [roleCode],
+      });
+      showToast('Đã tạo tài khoản mới thành công', 'success');
+      setUsername('');
+      setEmail('');
+      setFullName('');
+      await loadAll();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
-    } finally {
-      setSaving(false);
     }
   };
 
-  const confirmDelete = async () => {
-    if (!deleteTarget) return;
-    setDeleting(true);
+  const toggleUserStatus = async (u: UserRecord) => {
+    const next = u.status === 'ACTIVE' ? 'LOCKED' : 'ACTIVE';
     try {
-      await api.deleteUser(deleteTarget.id);
-      showToast(`Đã xóa tài khoản ${deleteTarget.name}`, 'success');
-      setDeleteTarget(null);
-      await loadData();
+      await api.updateUser(u.id, { status: next });
+      showToast(`Đã cập nhật trạng thái tài khoản sang ${next}`, 'success');
+      await loadAll();
     } catch (err) {
       showToast(getErrorMessage(err), 'error');
-    } finally {
-      setDeleting(false);
+    }
+  };
+
+  const togglePermissionForRole = async (role: RoleRecord, permCode: string) => {
+    const nextPerms = role.permissions.includes(permCode)
+      ? role.permissions.filter((p) => p !== permCode)
+      : [...role.permissions, permCode];
+    try {
+      await api.updateRolePermissions(role.code, nextPerms);
+      showToast(`Đã cập nhật quyền ${permCode} cho vai trò ${role.code}`, 'success');
+      await loadAll();
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
     }
   };
 
   return (
     <AppShell
-      title="Quản lý nhân sự"
-      subtitle="Quản trị tài khoản Quản trị viên và Thủ thư trong hệ thống"
-      actions={
-        isAdmin ? (
-          <button type="button" onClick={openCreate} className="btn-primary">
-            <Plus className="w-4 h-4" /> Thêm nhân sự
-          </button>
-        ) : undefined
-      }
+      title="Quản lý Tài khoản & Ma trận Phân quyền RBAC"
+      subtitle="Quản trị viên cấp tài khoản, khóa/mở khóa và cấu hình quyền chi tiết cho 4 vai trò"
+      requiredPermissions={['user:manage']}
     >
-      {!isAdmin ? (
-        <div className="card-surface p-10 text-center space-y-3 max-w-lg mx-auto">
-          <ShieldAlert className="w-10 h-10 text-rose-500 mx-auto" />
-          <h3 className="text-lg font-bold text-slate-900">
-            Không đủ quyền truy cập
-          </h3>
-          <p className="text-sm text-slate-500">
-            Chức năng quản lý tài khoản nhân sự chỉ dành cho vai trò{' '}
-            <strong>Admin</strong>.
-          </p>
-        </div>
-      ) : (
-        <div className="card-surface overflow-hidden">
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+      <div className="space-y-6">
+        <form
+          onSubmit={handleCreateUser}
+          className="card-surface p-4 grid md:grid-cols-6 gap-3 items-end"
+        >
+          <div>
+            <label className="block text-xs font-semibold mb-1">Tên đăng nhập *</label>
+            <input
+              type="text"
+              required
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Email *</label>
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Họ tên *</label>
+            <input
+              type="text"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Mật khẩu *</label>
+            <input
+              type="password"
+              required
+              minLength={6}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              className="input-field"
+            />
+          </div>
+          <div>
+            <label className="block text-xs font-semibold mb-1">Vai trò</label>
+            <select
+              value={roleCode}
+              onChange={(e) => setRoleCode(e.target.value)}
+              className="input-field"
+            >
+              <option value="ADMIN">ADMIN (Quản trị viên)</option>
+              <option value="LIBRARIAN">LIBRARIAN (Thủ thư)</option>
+              <option value="TEACHER">TEACHER (Giáo viên)</option>
+              <option value="STUDENT">STUDENT (Học sinh)</option>
+            </select>
+          </div>
+          <button type="submit" className="btn-primary justify-center">
+            <Plus className="w-4 h-4" /> Tạo tài khoản
+          </button>
+        </form>
+
+        <div className="card-surface overflow-x-auto">
+          {loading ? (
+            <p className="p-8 text-center text-sm text-slate-500">Đang tải tài khoản...</p>
+          ) : (
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="px-5 py-3.5">ID</th>
-                  <th className="px-5 py-3.5">Họ tên</th>
-                  <th className="px-5 py-3.5">Email</th>
-                  <th className="px-5 py-3.5">Vai trò</th>
-                  <th className="px-5 py-3.5">Phiếu đã lập</th>
-                  <th className="px-5 py-3.5 text-right">Thao tác</th>
+                  <th className="py-3 px-4">Tài khoản &amp; Họ tên</th>
+                  <th className="py-3 px-4">Email</th>
+                  <th className="py-3 px-4">Vai trò</th>
+                  <th className="py-3 px-4">Trạng thái</th>
+                  <th className="py-3 px-4">Thao tác</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={6} className="px-5 py-10 text-center text-slate-400">
-                      Đang tải...
+                {users.map((u) => (
+                  <tr key={u.id}>
+                    <td className="py-3 px-4">
+                      <p className="font-semibold">{u.fullName}</p>
+                      <p className="font-mono text-xs text-slate-500">{u.username}</p>
+                    </td>
+                    <td className="py-3 px-4 text-xs">{u.email}</td>
+                    <td className="py-3 px-4 text-xs font-semibold">
+                      {u.roles.join(', ')}
+                    </td>
+                    <td className="py-3 px-4">
+                      <StatusBadge status={u.status} />
+                    </td>
+                    <td className="py-3 px-4">
+                      <button
+                        type="button"
+                        onClick={() => toggleUserStatus(u)}
+                        className="btn-secondary !py-1.5 !px-3 text-xs"
+                      >
+                        {u.status === 'ACTIVE' ? (
+                          <>
+                            <Lock className="w-3.5 h-3.5" /> Khóa
+                          </>
+                        ) : (
+                          <>
+                            <Unlock className="w-3.5 h-3.5" /> Mở khóa
+                          </>
+                        )}
+                      </button>
                     </td>
                   </tr>
-                ) : (
-                  staff.map((u) => (
-                    <tr key={u.id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5 font-mono text-xs text-slate-500">
-                        #{u.id}
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+
+        {/* RBAC Matrix */}
+        <section className="card-surface p-5 space-y-4">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-5 h-5 text-blue-600" />
+            <h2 className="font-bold text-slate-900">Ma trận Quyền truy cập RBAC theo Vai trò</h2>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="bg-slate-50 uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th className="py-2.5 px-3">Mã quyền (Permission)</th>
+                  <th className="py-2.5 px-3">Mô tả</th>
+                  {roles.map((r) => (
+                    <th key={r.id} className="py-2.5 px-3 text-center">
+                      {r.code}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {permissions.map((perm) => (
+                  <tr key={perm.id}>
+                    <td className="py-2.5 px-3 font-mono font-semibold text-slate-800">
+                      {perm.code}
+                    </td>
+                    <td className="py-2.5 px-3 text-slate-600">{perm.description ?? '-'}</td>
+                    {roles.map((r) => (
+                      <td key={r.id} className="py-2.5 px-3 text-center">
+                        <input
+                          type="checkbox"
+                          checked={r.permissions.includes(perm.code)}
+                          onChange={() => togglePermissionForRole(r, perm.code)}
+                          aria-label={`${r.code} ${perm.code}`}
+                        />
                       </td>
-                      <td className="px-5 py-3.5 font-semibold text-slate-900">
-                        {u.name}
-                        {u.id === user?.id && (
-                          <span className="ml-2 text-[11px] px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 font-semibold">
-                            Bạn
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-600">{u.email}</td>
-                      <td className="px-5 py-3.5">
-                        <span
-                          className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
-                            u.role === 'admin'
-                              ? 'bg-purple-50 text-purple-700 border-purple-200'
-                              : 'bg-sky-50 text-sky-700 border-sky-200'
-                          }`}
-                        >
-                          {u.role === 'admin' ? 'Admin' : 'Thủ thư'}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-700 font-semibold">
-                        {u.createdLoansCount}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => openEdit(u)}
-                            className="p-2 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50"
-                            title="Sửa / Đổi vai trò / Reset mật khẩu"
-                          >
-                            <Edit3 className="w-4 h-4" />
-                          </button>
-                          {u.id !== user?.id && (
-                            <button
-                              type="button"
-                              onClick={() => setDeleteTarget(u)}
-                              className="p-2 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50"
-                              title="Xóa tài khoản"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))
-                )}
+                    ))}
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-        </div>
-      )}
-
-      {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-md">
-            <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
-              <h3 className="text-base font-bold text-slate-900">
-                {editingId ? 'Cập nhật tài khoản nhân sự' : 'Tạo tài khoản nhân sự'}
-              </h3>
-              <button
-                type="button"
-                onClick={() => setModalOpen(false)}
-                className="text-slate-400 hover:text-slate-600"
-              >
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleSave} className="p-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Họ tên *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Email *
-                </label>
-                <input
-                  type="email"
-                  required
-                  disabled={!!editingId}
-                  value={form.email}
-                  onChange={(e) => setForm({ ...form, email: e.target.value })}
-                  className="input-field disabled:bg-slate-100"
-                />
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  Vai trò
-                </label>
-                <select
-                  value={form.role}
-                  onChange={(e) => setForm({ ...form, role: e.target.value })}
-                  className="input-field"
-                >
-                  <option value="librarian">Thủ thư (Librarian)</option>
-                  <option value="admin">Quản trị viên (Admin)</option>
-                </select>
-              </div>
-              <div>
-                <label className="block text-xs font-semibold text-slate-700 mb-1">
-                  {editingId
-                    ? 'Đặt lại mật khẩu mới (để trống nếu giữ nguyên)'
-                    : 'Mật khẩu * (tối thiểu 6 ký tự)'}
-                </label>
-                <input
-                  type="password"
-                  required={!editingId}
-                  minLength={6}
-                  value={form.password}
-                  onChange={(e) => setForm({ ...form, password: e.target.value })}
-                  className="input-field"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <button
-                  type="button"
-                  onClick={() => setModalOpen(false)}
-                  className="btn-secondary"
-                >
-                  Hủy
-                </button>
-                <button type="submit" disabled={saving} className="btn-primary">
-                  {saving ? 'Đang lưu...' : 'Lưu tài khoản'}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-      <ConfirmModal
-        open={!!deleteTarget}
-        title={`Xóa tài khoản ${deleteTarget?.name ?? ''}?`}
-        description={`Tài khoản ${deleteTarget?.email ?? ''} sẽ bị thu hồi quyền truy cập ngay lập tức.`}
-        confirmLabel="Xóa tài khoản"
-        variant="danger"
-        loading={deleting}
-        onConfirm={confirmDelete}
-        onCancel={() => setDeleteTarget(null)}
-      />
+        </section>
+      </div>
     </AppShell>
   );
 }

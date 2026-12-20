@@ -1,149 +1,94 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
-import { Download, Search, ShieldCheck } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Download } from 'lucide-react';
 import { AppShell } from '@/components/AppShell';
-import { api } from '@/services/api';
+import { useToast } from '@/context/ToastContext';
+import { api, getErrorMessage } from '@/services/api';
 import type { AuditLogItem } from '@/types/lms';
 
 export default function AuditLogPage() {
+  const { showToast } = useToast();
   const [logs, setLogs] = useState<AuditLogItem[]>([]);
-  const [q, setQ] = useState('');
-  const [actionFilter, setActionFilter] = useState('Tất cả');
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     api
-      .getAuditLogs()
+      .getAuditLogs({ limit: 100 })
       .then(setLogs)
+      .catch((err) => showToast(getErrorMessage(err), 'error'))
       .finally(() => setLoading(false));
   }, []);
 
-  const uniqueActions = useMemo(
-    () => Array.from(new Set(logs.map((l) => l.action))),
-    [logs],
-  );
-
-  const filtered = useMemo(() => {
-    const query = q.trim().toLowerCase();
-    return logs.filter((l) => {
-      const matchAction =
-        actionFilter === 'Tất cả' || l.action === actionFilter;
-      const matchQ =
-        !query ||
-        l.action.toLowerCase().includes(query) ||
-        l.details.toLowerCase().includes(query) ||
-        l.user.toLowerCase().includes(query);
-      return matchAction && matchQ;
-    });
-  }, [logs, q, actionFilter]);
-
-  const exportCsv = () => {
-    const header = ['Thời gian', 'Người thực hiện', 'Hành động', 'Chi tiết'];
-    const rows = filtered.map((l) => [
-      new Date(l.date).toLocaleString('vi-VN'),
-      l.user,
-      l.action,
-      `"${(l.details || '').replace(/"/g, '""')}"`,
-    ]);
-    const csv = '\uFEFF' + [header, ...rows].map((r) => r.join(',')).join('\n');
-    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `audit-log-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  const handleDownloadSnapshot = async () => {
+    try {
+      const snap = await api.getSystemSnapshot();
+      const blob = new Blob([JSON.stringify(snap, null, 2)], {
+        type: 'application/json',
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `school-lms-snapshot-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Đã tải snapshot cấu hình hệ thống', 'success');
+    } catch (err) {
+      showToast(getErrorMessage(err), 'error');
+    }
   };
 
   return (
     <AppShell
-      title="Nhật ký hệ thống"
-      subtitle="Ghi nhận lịch sử thao tác nghiệp vụ trong hệ thống"
+      title="Nhật ký Thao tác Hệ thống (Audit Log)"
+      subtitle="Theo dõi bất biến các sự kiện đăng nhập, phân quyền, mượn trả và thay đổi chính sách"
+      requiredPermissions={['audit:read']}
       actions={
-        <button
-          type="button"
-          onClick={exportCsv}
-          disabled={filtered.length === 0}
-          className="btn-secondary"
-        >
-          <Download className="w-4 h-4" /> Xuất CSV
+        <button type="button" onClick={handleDownloadSnapshot} className="btn-secondary">
+          <Download className="w-4 h-4" /> Xuất Snapshot Hệ thống
         </button>
       }
     >
-      <div className="space-y-5">
-        <div className="card-surface p-4 flex flex-col sm:flex-row gap-3">
-          <div className="relative flex-1">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-            <input
-              type="text"
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Lọc theo hành động, chi tiết hoặc người thực hiện..."
-              className="input-field pl-11"
-            />
-          </div>
-          <select
-            value={actionFilter}
-            onChange={(e) => setActionFilter(e.target.value)}
-            className="input-field sm:w-56"
-          >
-            <option value="Tất cả">Tất cả hành động</option>
-            {uniqueActions.map((a) => (
-              <option key={a} value={a}>
-                {a}
-              </option>
-            ))}
-          </select>
-        </div>
-
-        <div className="card-surface overflow-hidden">
+      <div className="card-surface overflow-hidden">
+        {loading ? (
+          <p className="p-8 text-center text-sm text-slate-500">Đang tải nhật ký...</p>
+        ) : logs.length === 0 ? (
+          <p className="p-8 text-center text-sm text-slate-500">Chưa có bản ghi nhật ký.</p>
+        ) : (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-sm">
-              <thead className="bg-slate-50 border-b border-slate-200 text-xs uppercase text-slate-500">
+            <table className="w-full text-sm text-left">
+              <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                 <tr>
-                  <th className="px-5 py-3.5">Thời gian</th>
-                  <th className="px-5 py-3.5">Người thực hiện</th>
-                  <th className="px-5 py-3.5">Hành động</th>
-                  <th className="px-5 py-3.5">Chi tiết</th>
+                  <th className="py-3 px-4">Thời gian</th>
+                  <th className="py-3 px-4">Người thực hiện</th>
+                  <th className="py-3 px-4">Hành động</th>
+                  <th className="py-3 px-4">Đối tượng</th>
+                  <th className="py-3 px-4">Chi tiết</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {loading ? (
-                  <tr>
-                    <td colSpan={4} className="px-5 py-10 text-center text-slate-400">
-                      Đang tải nhật ký...
+                {logs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="py-3 px-4 text-xs text-slate-500 whitespace-nowrap">
+                      {new Date(log.createdAt).toLocaleString('vi-VN')}
+                    </td>
+                    <td className="py-3 px-4 text-xs">
+                      <p className="font-semibold">{log.actorUser?.fullName ?? 'System'}</p>
+                      <p className="text-slate-400">{log.actorEmail ?? '-'}</p>
+                    </td>
+                    <td className="py-3 px-4 font-mono text-xs font-bold text-blue-700">
+                      {log.action}
+                    </td>
+                    <td className="py-3 px-4 text-xs">{log.entityType}</td>
+                    <td className="py-3 px-4 font-mono text-[11px] text-slate-600 max-w-md truncate">
+                      {log.newValues ? JSON.stringify(log.newValues) : '-'}
                     </td>
                   </tr>
-                ) : filtered.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-5 py-10 text-center text-slate-400">
-                      Không có bản ghi nào.
-                    </td>
-                  </tr>
-                ) : (
-                  filtered.map((log) => (
-                    <tr key={log.id} className="hover:bg-slate-50/70">
-                      <td className="px-5 py-3.5 text-xs text-slate-500 whitespace-nowrap">
-                        {new Date(log.date).toLocaleString('vi-VN')}
-                      </td>
-                      <td className="px-5 py-3.5 font-semibold text-slate-800 whitespace-nowrap">
-                        {log.user}
-                      </td>
-                      <td className="px-5 py-3.5">
-                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-semibold">
-                          <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
-                          {log.action}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3.5 text-slate-600">{log.details}</td>
-                    </tr>
-                  ))
-                )}
+                ))}
               </tbody>
             </table>
           </div>
-        </div>
+        )}
       </div>
     </AppShell>
   );
