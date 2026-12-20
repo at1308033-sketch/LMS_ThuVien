@@ -1,7 +1,7 @@
-# Thiết kế Cơ sở dữ liệu & Sơ đồ ERD: Hệ thống Quản lý Thư viện Trường Tiểu học & THCS
+# Thiết kế Cơ sở dữ liệu & Sơ đồ ERD: Hệ thống Quản lý Thư viện Trường THPT
 
 > [!NOTE]
-> Tài liệu thuộc **Giai đoạn 4 (Phase 4: Thiết kế CSDL Mục tiêu & Kế hoạch Chuyển đổi)** cho Hệ thống Quản lý Thư viện Trường Tiểu học & THCS (**School Library Management System**), triển khai trên **NeonDB PostgreSQL (Singapore - `sin1`)** qua **Prisma ORM 6**. Thiết kế này kế thừa và tái cấu trúc lược đồ hiện hành gồm 10 bảng trong [schema.prisma](../../backend/prisma/schema.prisma) để đáp ứng đầy đủ các thực thể, tác nhân, phân quyền RBAC và quy tắc nghiệp vụ (`BR-01`..`BR-10`) tại [requirements-and-use-cases.md](../requirements/requirements-and-use-cases.md), đồng thời đồng bộ với mô hình miền tại [domain-model-and-class-diagram.md](../uml/domain-model-and-class-diagram.md) và kiến trúc phân lớp tại [architecture-and-components.md](../architecture/architecture-and-components.md). Tài liệu chỉ mô tả đặc tả mục tiêu cho Giai đoạn 5 và chưa thay đổi mã nguồn hay schema hiện tại.
+> Tài liệu thuộc **Giai đoạn 4 (Phase 4: Thiết kế CSDL & Di trú NeonDB)** cho **High School Library Management System** (Trường Trung học Phổ thông - THPT Khối 10, 11, 12), triển khai trên **NeonDB PostgreSQL (Singapore - `sin1`)** qua **Prisma ORM 6**. Thiết kế gồm **22 bảng và 10 enum** chuẩn 3NF trong [schema.prisma](../../backend/prisma/schema.prisma), đồng bộ trực tiếp với [requirements-and-use-cases.md](../requirements/requirements-and-use-cases.md), [domain-model-and-class-diagram.md](../uml/domain-model-and-class-diagram.md) và [architecture-and-components.md](../architecture/architecture-and-components.md).
 
 ---
 
@@ -9,7 +9,7 @@
 
 ### 1.1. Chiến lược Chuẩn hóa 3NF (Third Normal Form)
 
-Lược đồ hiện tại (`10` bảng) được xây dựng cho ngữ cảnh thư viện đại học/công cộng nên tồn tại 4 điểm phi chuẩn hóa hoặc gộp ngữ nghĩa khi áp dụng cho trường Tiểu học & THCS:
+So với lược đồ 10 bảng khởi thủy ban đầu, lược đồ chuẩn hóa THPT (`22 bảng`, `10 enum`) giải quyết 4 vấn đề cốt lõi:
 
 1. **Tách Đầu sách (`books`) khỏi Bản sao Vật lý (`book_copies`)**: Schema cũ gộp chung thông tin thư mục và bản sao vật lý vào bảng `books` (`code = BK-*`), khiến tên sách, tác giả, thể loại, ISBN bị lặp lại nếu thư viện có nhiều cuốn cùng một tựa. Thiết kế mục tiêu tách `books` (thông tin thư mục duy nhất theo đầu sách) và `book_copies` (từng cuốn vật lý có `copy_code`, vị trí kệ, tình trạng vật lý và trạng thái lưu thông riêng). Tổng số bản sao và số bản khả dụng (`AVAILABLE`) được tính động từ `book_copies` (`FR-03.2`), không lưu cột đếm dư thừa gây lệch dữ liệu.
 2. **Chuẩn hóa quan hệ N-N và bảng tham chiếu danh mục**:
@@ -18,14 +18,14 @@ Lược đồ hiện tại (`10` bảng) được xây dựng cho ngữ cảnh t
    - Tách RBAC từ enum đơn trị `UserRole` (`ADMIN | LIBRARIAN`) thành 5 bảng chuẩn hóa: `users`, `roles`, `permissions`, `user_roles`, `role_permissions`, hỗ trợ 4 tác nhân (`Administrator`, `Librarian`, `Teacher`, `Student`) và 17 mã quyền chi tiết.
 3. **Tách Hồ sơ Bạn đọc Học vụ (`students`, `teachers`) khỏi Tài khoản Đăng nhập (`users`)**: Sử dụng mô hình kế thừa bảng lớp (Class Table Inheritance, quan hệ `1-0..1` qua `user_id`):
    - `users` chỉ lưu danh tính xác thực (`username`, `email`, `password_hash`, `full_name`, `status`) và phục vụ kiểm tra `BR-01`.
-   - `students` lưu thuộc tính riêng của học sinh (`student_code`, `library_card_number`, `school_class_id`, `guardian_name`, `guardian_phone`) và gắn với tổ chức học vụ chuẩn hóa `academic_years` + `school_classes` (`grade_level` 1..9, `education_level`: `PRIMARY` | `SECONDARY`).
+   - `students` lưu thuộc tính riêng của học sinh (`student_code`, `library_card_number`, `school_class_id`, `guardian_name`, `guardian_phone`) và gắn với tổ chức học vụ chuẩn hóa `academic_years` + `school_classes` (`grade_level` 10..12 cho Khối 10, 11, 12 THPT).
    - `teachers` lưu thuộc tính riêng của giáo viên (`teacher_code`, `library_card_number`, `department`, `phone`).
    - Việc `borrow_requests` và `borrow_transactions` tham chiếu tới `users.id` (thay vì cặp khóa ngoại rỗng đa hình `student_id` / `teacher_id`) giúp bảo toàn khóa ngoại `NOT NULL`, đơn giản hóa kiểm tra sở hữu dữ liệu theo JWT (`circulation:read-own`) và tránh phụ thuộc đa hình.
 4. **Tách 3 vòng đời lưu thông độc lập và cấu hình chính sách động**:
    - `borrow_requests` + `borrow_request_items` quản lý yêu cầu đặt mượn (`PENDING`, `APPROVED`, `REJECTED`, `CANCELLED`).
    - `borrow_transactions` + `borrow_items` quản lý giao dịch mượn trả thực tế (`BORROWED`, `OVERDUE`, `RETURNED`, `LOST`).
    - `book_copies` quản lý trạng thái bản sao vật lý (`AVAILABLE`, `RESERVED`, `BORROWED`, `DAMAGED`, `LOST`).
-   - `library_policies` thay thế các hằng số hardcode trong `BorrowingPolicyFactory` và `FineStrategyFactory`, lưu hạn mức theo từng nhóm đối tượng (`PRIMARY_STUDENT`, `SECONDARY_STUDENT`, `TEACHER`) theo đúng `BR-08`.
+   - `library_policies` thay thế các hằng số hardcode trước đây, lưu hạn mức theo từng nhóm đối tượng THPT (`STUDENT`, `TEACHER`) theo đúng `BR-08`.
 
 ### 1.2. Quy ước Trường chung, Kiểu dữ liệu và Soft Delete Có Chủ đích
 
@@ -65,12 +65,11 @@ Trong môi trường thư viện giờ cao điểm, hai thủ thư (hoặc thủ
 
 ## 2. Định nghĩa Enum & Sơ đồ Quan hệ Thực thể (Mermaid `erDiagram`)
 
-### 2.1. Tập Enum Chuẩn hóa (PostgreSQL Enums)
+### 2.1. Tập Enum Chuẩn hóa (10 PostgreSQL Enums)
 
 | Tên Enum | Giá trị | Bảng sử dụng | Đối chiếu Yêu cầu |
 | --- | --- | --- | --- |
 | `UserStatus` | `ACTIVE`, `LOCKED`, `INACTIVE` | `users.status` | `FR-01.1`, `BR-01` (tương ứng `AccountStatus` ở tầng Domain) |
-| `EducationLevel` | `PRIMARY`, `SECONDARY` | `school_classes.education_level` | `FR-05.1` (Tiểu học 1-5, THCS 6-9; tương ứng `EducationStage`) |
 | `ReaderCardStatus` | `ACTIVE`, `LOCKED`, `EXPIRED` | `students.card_status`, `teachers.card_status` | `BR-02` |
 | `BookCopyCondition` | `GOOD`, `WORN`, `DAMAGED`, `LOST` | `book_copies.condition`, `borrow_items.return_condition` | `FR-03.1`, `BR-07` (tương ứng `PhysicalCondition`) |
 | `BookCopyStatus` | `AVAILABLE`, `RESERVED`, `BORROWED`, `DAMAGED`, `LOST` | `book_copies.status` | `FR-03.3`, Mục 7.1 |
@@ -78,7 +77,7 @@ Trong môi trường thư viện giờ cao điểm, hai thủ thư (hoặc thủ
 | `BorrowTransactionStatus` | `BORROWED`, `OVERDUE`, `RETURNED`, `LOST` | `borrow_transactions.status` | `FR-04.3`, `FR-04.6`, Mục 7.1 |
 | `RenewalRequestStatus` | `NONE`, `PENDING`, `APPROVED`, `REJECTED` | `borrow_transactions.renewal_request_status` | `FR-04.5`, `UC-12`, quyền `circulation:renew` |
 | `BorrowItemStatus` | `BORROWED`, `OVERDUE`, `RETURNED`, `DAMAGED`, `LOST` | `borrow_items.status` | `FR-04.4`, `BR-04`, `BR-05`, `BR-07` |
-| `PolicyTargetGroup` | `PRIMARY_STUDENT`, `SECONDARY_STUDENT`, `TEACHER` | `library_policies.target_group` | `BR-08` (tương ứng `BorrowerPolicyGroup`) |
+| `PolicyTargetGroup` | `STUDENT`, `TEACHER` | `library_policies.target_group` | `BR-08` (tương ứng `BorrowerPolicyGroup`) |
 | `NotificationType` | `INFO`, `SUCCESS`, `WARNING`, `ERROR` | `notifications.type` | Mức độ hiển thị thông báo (kết hợp `event_type` cho `FR-06.1`) |
 
 ### 2.2. Sơ đồ ERD Mục tiêu (22 Bảng - 6 Nhóm)
@@ -188,8 +187,7 @@ erDiagram
         uuid academic_year_id FK "UK(academic_year_id, name)"
         uuid homeroom_teacher_id FK
         varchar name "UK(academic_year_id, name)"
-        smallint grade_level "1..9"
-        enum education_level "PRIMARY | SECONDARY"
+        smallint grade_level "10..12"
         timestamptz created_at
         timestamptz updated_at
         timestamptz deleted_at
@@ -263,8 +261,8 @@ erDiagram
         smallint publish_year
         varchar language
         int page_count
-        smallint recommended_grade_min "1..9"
-        smallint recommended_grade_max "1..9"
+        smallint recommended_grade_min "10..12"
+        smallint recommended_grade_max "10..12"
         text cover_url
         text description
         timestamptz created_at
@@ -357,7 +355,7 @@ erDiagram
 
     library_policies {
         uuid id PK
-        enum target_group UK "PRIMARY_STUDENT | SECONDARY_STUDENT | TEACHER"
+        enum target_group UK "STUDENT | TEACHER"
         smallint max_concurrent_books
         smallint default_loan_days
         smallint max_renewals
@@ -418,7 +416,7 @@ erDiagram
 | Bảng | Cột chính & Kiểu dữ liệu | PK / UK | FK & Hành vi `ON DELETE` | Ghi chú Nghiệp vụ & Ràng buộc |
 | --- | --- | --- | --- | --- |
 | `academic_years` | `id UUID`, `code VARCHAR(20)`, `name VARCHAR(100)`, `start_date DATE`, `end_date DATE`, `is_active BOOLEAN`, `created_at`, `updated_at` | PK: `id`; UK: `code`; Partial UK: `(is_active) WHERE is_active = true` | Không | Ràng buộc `CHECK (end_date > start_date)`. Tại một thời điểm chỉ có tối đa một năm học hoạt động (`is_active = true`) để xác thực `BR-02`. |
-| `school_classes` | `id UUID`, `academic_year_id UUID`, `homeroom_teacher_id UUID NULL`, `name VARCHAR(30)`, `grade_level SMALLINT`, `education_level EducationLevel`, `created_at`, `updated_at`, `deleted_at` | PK: `id`; UK: `(academic_year_id, name)` | `academic_year_id -> academic_years(id) ON DELETE RESTRICT`; `homeroom_teacher_id -> teachers(id) ON DELETE SET NULL` | Ràng buộc `CHECK (grade_level BETWEEN 1 AND 9)`. Khối 1-5 bắt buộc `education_level = 'PRIMARY'`; khối 6-9 bắt buộc `'SECONDARY'`. |
+| `school_classes` | `id UUID`, `academic_year_id UUID`, `homeroom_teacher_id UUID NULL`, `name VARCHAR(30)`, `grade_level SMALLINT`, `created_at`, `updated_at`, `deleted_at` | PK: `id`; UK: `(academic_year_id, name)` | `academic_year_id -> academic_years(id) ON DELETE RESTRICT`; `homeroom_teacher_id -> teachers(id) ON DELETE SET NULL` | Ràng buộc `CHECK (grade_level BETWEEN 10 AND 12)` cho 3 khối THPT (`10`, `11`, `12`). |
 | `students` | `id UUID`, `user_id UUID`, `school_class_id UUID`, `student_code VARCHAR(30)`, `library_card_number VARCHAR(30)`, `card_status ReaderCardStatus`, `date_of_birth DATE`, `gender VARCHAR(20)`, `guardian_name VARCHAR(120)`, `guardian_phone VARCHAR(20)`, `created_at`, `updated_at`, `deleted_at` | PK: `id`; UK: `user_id`, `student_code`, `library_card_number` | `user_id -> users(id) ON DELETE RESTRICT`; `school_class_id -> school_classes(id) ON DELETE RESTRICT` | Để mượn sách (`BR-02`): `card_status = 'ACTIVE'`, `deleted_at IS NULL`, `school_class.deleted_at IS NULL` và `academic_year.is_active = true`. |
 | `teachers` | `id UUID`, `user_id UUID`, `teacher_code VARCHAR(30)`, `library_card_number VARCHAR(30)`, `department VARCHAR(100)`, `phone VARCHAR(20)`, `card_status ReaderCardStatus`, `created_at`, `updated_at`, `deleted_at` | PK: `id`; UK: `user_id`, `teacher_code`, `library_card_number` | `user_id -> users(id) ON DELETE RESTRICT` | Tách biệt hồ sơ giáo viên khỏi học sinh. `card_status = 'ACTIVE'` và `users.status = 'ACTIVE'` mới được phép gửi yêu cầu và nhận sách (`BR-01`, `BR-02`). |
 
@@ -428,8 +426,8 @@ erDiagram
 | --- | --- | --- | --- | --- |
 | `authors` | `id UUID`, `name VARCHAR(150)`, `biography TEXT`, `nationality VARCHAR(80)`, `created_at`, `updated_at` | PK: `id` | Không | Lưu thông tin tác giả chuẩn hóa; không chặn trùng tên tuyệt đối vì có thể tồn tại hai tác giả trùng tên khác tiểu sử. |
 | `publishers` | `id UUID`, `name VARCHAR(150)`, `address TEXT`, `phone VARCHAR(20)`, `email VARCHAR(150)`, `created_at`, `updated_at` | PK: `id`; UK: `name` | Không | Danh mục nhà xuất bản chuẩn hóa (NXB Giáo dục, NXB Kim Đồng, NXB Trẻ...). |
-| `categories` | `id UUID`, `code VARCHAR(40)`, `name VARCHAR(100)`, `parent_id UUID NULL`, `description TEXT`, `created_at`, `updated_at` | PK: `id`; UK: `code`, `name` | `parent_id -> categories(id) ON DELETE SET NULL` | Hỗ trợ phân cấp thể loại 2 tầng hoặc cây thể loại (ví dụ: `Sách tham khảo -> Toán THCS`). |
-| `books` | `id UUID`, `isbn VARCHAR(20) NULL`, `title VARCHAR(255)`, `subtitle VARCHAR(255)`, `category_id UUID`, `publisher_id UUID NULL`, `publish_year SMALLINT`, `language VARCHAR(40)`, `page_count INT`, `recommended_grade_min SMALLINT`, `recommended_grade_max SMALLINT`, `cover_url TEXT`, `description TEXT`, `created_at`, `updated_at`, `deleted_at` | PK: `id`; UK: `isbn` (PostgreSQL cho phép nhiều giá trị `NULL`; kết hợp soft delete dùng Partial UK `WHERE isbn IS NOT NULL AND deleted_at IS NULL`) | `category_id -> categories(id) ON DELETE RESTRICT`; `publisher_id -> publishers(id) ON DELETE SET NULL` | Ràng buộc `CHECK` đảm bảo `recommended_grade_min` và `recommended_grade_max` nằm trong `1..9` và `min <= max`. Hỗ trợ lọc theo độ tuổi/khối lớp (`FR-02.2`). |
+| `categories` | `id UUID`, `code VARCHAR(40)`, `name VARCHAR(100)`, `parent_id UUID NULL`, `description TEXT`, `created_at`, `updated_at` | PK: `id`; UK: `code`, `name` | `parent_id -> categories(id) ON DELETE SET NULL` | Hỗ trợ phân cấp thể loại 2 tầng hoặc cây thể loại (ví dụ: `Ôn thi Tốt nghiệp THPT`). |
+| `books` | `id UUID`, `isbn VARCHAR(20) NULL`, `title VARCHAR(255)`, `subtitle VARCHAR(255)`, `category_id UUID`, `publisher_id UUID NULL`, `publish_year SMALLINT`, `language VARCHAR(40)`, `page_count INT`, `recommended_grade_min SMALLINT`, `recommended_grade_max SMALLINT`, `cover_url TEXT`, `description TEXT`, `created_at`, `updated_at`, `deleted_at` | PK: `id`; UK: `isbn` (PostgreSQL cho phép nhiều giá trị `NULL`; kết hợp soft delete dùng Partial UK `WHERE isbn IS NOT NULL AND deleted_at IS NULL`) | `category_id -> categories(id) ON DELETE RESTRICT`; `publisher_id -> publishers(id) ON DELETE SET NULL` | Ràng buộc `CHECK` đảm bảo `recommended_grade_min` và `recommended_grade_max` nằm trong `10..12` và `min <= max`. Hỗ trợ lọc theo khối lớp THPT (`FR-02.2`). |
 | `book_authors` | `id UUID`, `book_id UUID`, `author_id UUID`, `author_order SMALLINT`, `created_at` | PK: `id`; UK: `(book_id, author_id)` | `book_id -> books(id) ON DELETE CASCADE`; `author_id -> authors(id) ON DELETE RESTRICT` | Chặn xóa `Author` nếu tác giả vẫn còn liên kết tới bất kỳ đầu sách nào (`RESTRICT`). |
 | `book_copies` | `id UUID`, `book_id UUID`, `copy_code VARCHAR(40)`, `shelf_location VARCHAR(60)`, `condition BookCopyCondition`, `status BookCopyStatus`, `acquired_at DATE`, `acquisition_source VARCHAR(150)`, `unit_price NUMERIC(12,2)`, `notes TEXT`, `created_at`, `updated_at`, `deleted_at` | PK: `id`; UK: `copy_code` | `book_id -> books(id) ON DELETE RESTRICT` | Theo dõi 5 trạng thái độc lập (`AVAILABLE`, `RESERVED`, `BORROWED`, `DAMAGED`, `LOST`) và 4 tình trạng vật lý (`GOOD`, `WORN`, `DAMAGED`, `LOST`). `unit_price` hỗ trợ tính bồi thường khi mất/hỏng (`FR-04.6`). |
 
@@ -446,7 +444,7 @@ erDiagram
 
 | Bảng | Cột chính & Kiểu dữ liệu | PK / UK | FK & Hành vi `ON DELETE` | Ghi chú Nghiệp vụ & Ràng buộc |
 | --- | --- | --- | --- | --- |
-| `library_policies` | `id UUID`, `target_group PolicyTargetGroup`, `max_concurrent_books SMALLINT`, `default_loan_days SMALLINT`, `max_renewals SMALLINT`, `renewal_days SMALLINT`, `reservation_hold_days SMALLINT`, `allow_overdue_renewal BOOLEAN`, `damage_compensation_rate NUMERIC(5,2)`, `is_active BOOLEAN`, `updated_by UUID NULL`, `created_at`, `updated_at` | PK: `id`; UK: `target_group` | `updated_by -> users(id) ON DELETE SET NULL` | Cấu hình động thay cho hardcode (`BR-08`). Giá trị khởi tạo khuyến nghị: `PRIMARY_STUDENT` (2 cuốn, 7 ngày, gia hạn 1 lần/7 ngày, giữ chỗ 2 ngày), `SECONDARY_STUDENT` (4 cuốn, 14 ngày, gia hạn 2 lần/7 ngày, giữ chỗ 3 ngày), `TEACHER` (8 cuốn, 30 ngày, gia hạn 2 lần/14 ngày, giữ chỗ 5 ngày). |
+| `library_policies` | `id UUID`, `target_group PolicyTargetGroup`, `max_concurrent_books SMALLINT`, `default_loan_days SMALLINT`, `max_renewals SMALLINT`, `renewal_days SMALLINT`, `reservation_hold_days SMALLINT`, `allow_overdue_renewal BOOLEAN`, `damage_compensation_rate NUMERIC(5,2)`, `is_active BOOLEAN`, `updated_by UUID NULL`, `created_at`, `updated_at` | PK: `id`; UK: `target_group` | `updated_by -> users(id) ON DELETE SET NULL` | Cấu hình động thay cho hardcode (`BR-08`). Giá trị khởi tạo THPT: `STUDENT` (4 cuốn, 14 ngày, gia hạn 2 lần/7 ngày, giữ chỗ 3 ngày), `TEACHER` (8 cuốn, 30 ngày, gia hạn 2 lần/14 ngày, giữ chỗ 5 ngày). |
 
 ### 3.6. Nhóm 6: Notification & Audit (`notifications`, `audit_logs`)
 
@@ -473,7 +471,7 @@ erDiagram
 | `teachers` | `library_card_number` | `uq_teachers_library_card` | Số thẻ thư viện giáo viên duy nhất |
 | `books` | `isbn` | `uq_books_isbn` | Mã ISBN đầu sách duy nhất (cho phép `NULL` với sách nội bộ/thiếu nhi không có ISBN) |
 | `book_copies` | `copy_code` | `uq_book_copies_copy_code` | Mã định danh/mã vạch duy nhất trên từng bản sao vật lý |
-| `library_policies` | `target_group` | `uq_library_policies_target_group` | Mỗi nhóm đối tượng (`PRIMARY_STUDENT`, `SECONDARY_STUDENT`, `TEACHER`) có đúng 1 cấu hình hiệu lực |
+| `library_policies` | `target_group` | `uq_library_policies_target_group` | Mỗi nhóm đối tượng (`STUDENT`, `TEACHER`) có đúng 1 cấu hình hiệu lực |
 | `borrow_items` | `(book_copy_id) WHERE status IN ('BORROWED', 'OVERDUE')` | `uq_borrow_items_active_copy` | Partial Unique Index bảo vệ `BR-04` ở tầng CSDL |
 
 #### Bảng Chỉ mục Chiến lược (Strategic Indexes)
@@ -482,7 +480,7 @@ erDiagram
 | --- | --- | --- |
 | `books` | `idx_books_category_active (category_id) WHERE deleted_at IS NULL` | Lọc danh mục đầu sách theo thể loại trên cổng tra cứu (`FR-02.2`) |
 | `books` | `idx_books_title_trgm GIN (title gin_trgm_ops)` | Tìm kiếm gần đúng `ILIKE '%tu_khoa%'` theo nhan đề tiếng Việt khi danh mục tăng trưởng |
-| `books` | `idx_books_grade_range (recommended_grade_min, recommended_grade_max)` | Gợi ý/lọc đầu sách phù hợp cấp Tiểu học (1-5) hoặc THCS (6-9) |
+| `books` | `idx_books_grade_range (recommended_grade_min, recommended_grade_max)` | Gợi ý/lọc đầu sách phù hợp từng khối THPT (10, 11, 12) |
 | `book_copies` | `idx_book_copies_book_status (book_id, status) WHERE deleted_at IS NULL` | Đếm số bản sao `AVAILABLE` theo từng đầu sách và khóa nhanh bản sao khả dụng khi duyệt mượn (`FR-03.2`) |
 | `borrow_requests` | `idx_borrow_requests_status_expires (status, hold_expires_at)` | Lọc hàng chờ `PENDING` cho thủ thư và quét các phiếu `APPROVED` quá hạn giữ chỗ |
 | `borrow_requests` | `idx_borrow_requests_requester (requester_user_id, status)` | Bạn đọc xem yêu cầu mượn của bản thân (`FR-04.1`) |
@@ -504,9 +502,9 @@ erDiagram
 | 2 | `suppliers` (`id: SUP-*`, `name`, `contact`, `phone`, `email`, `bookCount`, `status`) | `book_copies.acquisition_source` *(hoặc giữ bảng `suppliers` mở rộng)* | Xem phân tích chi tiết hai phương án tại Mục 4.2. Mặc định gộp tên nhà cung cấp vào `book_copies.acquisition_source` để giữ lược đồ trường học tinh gọn. |
 | 3 | `books` (`code: BK-*`, `title`, `author`, `category`, `isbn`, `publishYear`, `status`, `supplierId`) | `books`, `authors`, `book_authors`, `categories`, `publishers`, `book_copies` | Nhóm các bản ghi cùng `isbn` (hoặc cùng `title + publish_year`) thành 1 dòng `books`. Tách chuỗi `author` qua dấu phẩy thành `authors` + `book_authors`. Chuẩn hóa `category` thành `categories`. Mỗi dòng `books` cũ tạo 1 `book_copies` giữ `copy_code = legacy.code` (`BK-*`), ánh xạ `BookStatus`: `AVAILABLE -> AVAILABLE`, `BORROWED -> BORROWED`, `MAINTENANCE -> DAMAGED` (`condition = WORN/DAMAGED`). |
 | 4 | `readers` (`id: RD-*`, `card`, `type: STUDENT \| LECTURER \| PUBLIC`, `status: ACTIVE \| LOCKED`) | `users`, `user_roles`, `students`, `teachers`, `academic_years`, `school_classes` | Loại bỏ hoặc khóa tài khoản nhóm `PUBLIC` (không thuộc phạm vi nội bộ trường học). Mỗi `Reader` (`STUDENT`/`LECTURER`) tạo 1 tài khoản `users` (trạng thái theo `ReaderStatus`, mật khẩu tạm buộc đổi khi đăng nhập lần đầu) + `user_roles`. `STUDENT` tạo `students` (`library_card_number = card`, gán vào `school_classes` mặc định của năm học hiện hành để chuẩn hóa thủ công lớp sau); `LECTURER` tạo `teachers` (`library_card_number = card`). |
-| 5 | `loans` (`id: LN-*`, `readerId`, `createdById`, `loanDate`, `dueDate`, `returnDate`, `renewCount`, `status`) | `borrow_transactions` | Ánh xạ `transaction_code = legacy.id`, `borrower_user_id` từ `Reader -> User`, `librarian_user_id` từ `createdById -> User`, gắn `policy_id` theo nhóm đối tượng (`PRIMARY_STUDENT` / `SECONDARY_STUDENT` / `TEACHER`). Trạng thái `BORROWED`, `OVERDUE`, `RETURNED` giữ nguyên 1-1. |
+| 5 | `loans` (`id: LN-*`, `readerId`, `createdById`, `loanDate`, `dueDate`, `returnDate`, `renewCount`, `status`) | `borrow_transactions` | Ánh xạ `transaction_code = legacy.id`, `borrower_user_id` từ `Reader -> User`, `librarian_user_id` từ `createdById -> User`, gắn `policy_id` theo nhóm đối tượng (`STUDENT` / `TEACHER`). Trạng thái `BORROWED`, `OVERDUE`, `RETURNED` giữ nguyên 1-1. |
 | 6 | `loan_items` (`id: Int`, `loanId`, `bookCode`, `returnedAt`) | `borrow_items` | Ánh xạ `borrow_transaction_id` từ `loans`, `book_copy_id` qua `copy_code = legacy.book_code`. Nếu `returned_at IS NOT NULL` đặt `status = 'RETURNED'` và `return_condition = 'GOOD'`; ngược lại đặt `'BORROWED'` (hoặc `'OVERDUE'` nếu `loan.status = 'OVERDUE'`). |
-| 7 | `fines` (`id: FN-*`, `loanId`, `readerId`, `amount`, `reason`, `status: UNPAID \| PAID`) | `borrow_items` (`violation_note`, `compensation_amount`), `library_policies` | Thư viện Tiểu học & THCS không thu tiền phạt quá hạn theo ngày như đại học (`FR-04.6`, `BR-07`). Khi di trú lịch sử, thông tin phạt gắn với `loanId` cũ được tổng hợp vào `borrow_items.violation_note` và `compensation_amount` (hoặc lưu bảng đối soát lưu trữ nếu trường cần giữ sổ quỹ cũ). |
+| 7 | `fines` (`id: FN-*`, `loanId`, `readerId`, `amount`, `reason`, `status: UNPAID \| PAID`) | `borrow_items` (`violation_note`, `compensation_amount`), `library_policies` | Thư viện Trường THPT không thu tiền phạt quá hạn theo ngày như đại học (`FR-04.6`, `BR-07`). Khi di trú lịch sử, thông tin phạt gắn với `loanId` cũ được tổng hợp vào `borrow_items.violation_note` và `compensation_amount`. |
 | 8 | `reservations` (`id: RS-*`, `bookCode`, `readerId`, `status: PENDING \| NOTIFIED \| FULFILLED \| CANCELLED`) | `borrow_requests`, `borrow_request_items` | Mỗi `Reservation` tạo 1 `borrow_requests` (`request_code = legacy.id`) và 1 `borrow_request_items` trỏ tới đầu sách tương ứng của `bookCode`. Ánh xạ trạng thái: `PENDING -> PENDING`, `NOTIFIED -> APPROVED` (gán `assigned_copy_id` nếu bản sao đang trống), `FULFILLED -> APPROVED` (liên kết `borrow_transactions.borrow_request_id` nếu đối soát được), `CANCELLED -> CANCELLED`. |
 | 9 | `notifications` (`id: NT-*`, `title`, `message`, `type`, `isRead`) | `notifications` | Schema cũ chưa có `user_id` nên khi di trú cần gắn `user_id` về tài khoản `ADMIN`/`LIBRARIAN` vận hành mặc định (vì trước đây chỉ nhân sự mới xem thông báo nội bộ); các thông báo mới phát sinh sau chuyển đổi sẽ gắn chính xác `user_id` của từng bạn đọc/nhân sự. Giữ `NotificationType` (`INFO`, `SUCCESS`, `WARNING`, `ERROR`) và bổ sung `event_type` (`SYSTEM` hoặc `DUE_SOON` nếu khớp nội dung nhắc hạn). |
 | 10 | `audit_logs` (`id: AL-*`, `action`, `details`, `actorName`, `actorEmail`, `userId`) | `audit_logs` | Giữ nguyên dòng sự kiện lịch sử (`BR-10`), ánh xạ `actor_user_id` từ `userId`, giữ `actor_email`, chuyển `details` vào `new_values: { "legacy_details": "..." }` với `entity_type = 'LEGACY_MIGRATION'`. |
@@ -515,21 +513,16 @@ erDiagram
 
 1. **Thay thế Strategy hardcode bằng `library_policies` (`BR-08`)**:
    - Hiện trạng trong `backend/src/core/strategies/borrowing-policy.strategy.ts` và `fine-calculation.strategy.ts` đang gắn cứng hạn mức (`STUDENT`: 5 cuốn / 14 ngày; `LECTURER`: 10 cuốn / 30 ngày; `PUBLIC`: 3 cuốn / 7 ngày; `damageFeePerBook = 50000`).
-   - Khi chuyển sang trường Tiểu học & THCS, nhu cầu mượn của học sinh Tiểu học (Khối 1-5) khác rõ rệt so với học sinh THCS (Khối 6-9) và Giáo viên. Bảng `library_policies` cho phép `BorrowingPolicyFactory` đọc cấu hình động từ NeonDB (kèm cache ngắn hạn trong request hoặc TTL thấp), giúp Quản trị viên điều chỉnh hạn mức đầu năm học qua UI mà không phải sửa code hay redeploy Vercel.
+   - Khi chuyển sang Trường THPT, nhu cầu mượn của học sinh THPT (Khối 10-12) khác với Giáo viên (học liệu giảng dạy). Bảng `library_policies` cho phép đọc cấu hình động từ NeonDB, giúp Quản trị viên điều chỉnh hạn mức đầu năm học qua UI mà không phải sửa code hay redeploy Vercel.
 2. **Xử lý `Supplier` (Đã chốt theo ADR-0004)**:
-   - Theo thống nhất nghiệp vụ, hệ thống không duy trì module quản lý nhà cung cấp độc lập. Nguồn nhập sách được gộp vào hai cột `acquisition_source` và `acquired_at` ngay trên `book_copies`, giúp giảm dư thừa trong trường Tiểu học & THCS (thường tiếp nhận sách từ phòng GD&ĐT, ngân sách trường hoặc tài trợ).
-   - Khi chạy script backfill `migrate-legacy-to-school-lms.ts` từ lược đồ cũ 10 bảng, dữ liệu `suppliers.name` gắn với sách cũ được sao chép sang `book_copies.acquisition_source` để bảo toàn lịch sử nguồn gốc.
+   - Theo thống nhất nghiệp vụ, hệ thống không duy trì module quản lý nhà cung cấp độc lập. Nguồn nhập sách được gộp vào hai cột `acquisition_source` và `acquired_at` ngay trên `book_copies`, giúp giảm dư thừa trong trường THPT (thường tiếp nhận sách từ sở/phòng GD&ĐT, ngân sách trường hoặc tài trợ).
+   - Khi chạy backfill từ lược đồ cũ 10 bảng, dữ liệu `suppliers.name` gắn với sách cũ được sao chép sang `book_copies.acquisition_source` để bảo toàn lịch sử nguồn gốc.
 3. **Bổ sung khối Học vụ & RBAC 4 tác nhân**:
-   - `academic_years`, `school_classes`, `students`, `teachers` là bắt buộc để thực thi `BR-02` (chặn mượn khi học sinh chưa xếp lớp thuộc năm học hiện hành hoặc đã chuyển trường/tốt nghiệp khối 5, khối 9) và phân biệt giao diện theo cấp học (`PRIMARY` vs `SECONDARY`).
-   - `roles`, `permissions`, `user_roles`, `role_permissions` là điều kiện tiên quyết để thi hành `BR-09` (tách biệt cổng tự phục vụ của Học sinh/Giáo viên khỏi toàn bộ API quản trị và nghiệp vụ Thủ thư).
+   - `academic_years`, `school_classes`, `students`, `teachers` là bắt buộc để thực thi `BR-02` (chặn mượn khi học sinh chưa xếp lớp thuộc năm học hiện hành hoặc đã ra trường sau Khối 12).
+   - `roles`, `permissions`, `user_roles`, `role_permissions` là điều kiện tiên quyết để thi hành `BR-09` (tách biệt cổng tự phục vụ của Học sinh THPT/Giáo viên khỏi toàn bộ API quản trị và nghiệp vụ Thủ thư).
 
-### 4.3. Lộ trình Di trú Dữ liệu An toàn (NeonDB Phase 5)
+### 4.3. Lộ trình Di trú Dữ liệu An toàn (NeonDB SQL Editor)
 
-1. **Tách nhánh thử nghiệm trên NeonDB**: Tạo branch riêng từ production trên NeonDB Console (`branching`) trước khi chạy bất kỳ migration nào.
-2. **Khởi tạo Schema mới & Seed dữ liệu nền**: Áp dụng Prisma migration tạo 22 bảng mới, sau đó seed sẵn 4 `roles`, 17 `permissions`, bảng nối `role_permissions`, 3 cấu hình mặc định trong `library_policies`, 1 `academic_years` hiện hành và 1 `school_classes` tạm (`Chưa phân lớp`) cho dữ liệu học sinh cũ.
-3. **Backfill theo thứ tự phụ thuộc khóa ngoại (Idempotent Script)**:
-   - Bước 1: `users` -> `user_roles` -> `teachers` / `students`.
-   - Bước 2: `categories`, `publishers`, `authors` -> `books` -> `book_authors` -> `book_copies`.
-   - Bước 3: `borrow_requests` -> `borrow_request_items` -> `borrow_transactions` -> `borrow_items`.
-   - Bước 4: `notifications` -> `audit_logs`.
-4. **Kiểm chứng đối soát (Reconciliation)**: So sánh tổng số đầu sách/bản sao (`COUNT(legacy.books) == COUNT(target.book_copies)`), tổng số phiếu đang mượn (`BORROWED`/`OVERDUE`) chưa trả và kiểm tra không có bản sao nào vi phạm Partial Unique Index `uq_borrow_items_active_copy` trước khi cắt chuyển ứng dụng.
+1. **Khởi tạo cấu trúc bảng mới trên NeonDB**: Chạy `backend/prisma/neon_school_lms_migration.sql` (DDL an toàn đổi tên 10 bảng cũ sang `_legacy_*` và tạo 22 bảng + 10 enum THPT) trong Neon SQL Editor. Dữ liệu khởi tạo và seed nằm ở các script nội bộ trên máy phát triển (đã loại khỏi Git theo `.gitignore`).
+2. **Nâng cấp từ schema School LMS bản trước sang THPT**: Nếu NeonDB đang ở phiên bản có `EducationLevel` / `PRIMARY_STUDENT` / `SECONDARY_STUDENT`, chạy file [neon_thpt_migration.sql](../../backend/prisma/neon_thpt_migration.sql) trong Neon SQL Editor để chuyển giao dịch sang `STUDENT`, xóa cột `education_level`, siết `CHECK (grade_level BETWEEN 10 AND 12)` và chuẩn hóa dữ liệu lớp/đầu sách THPT.
+3. **Kiểm chứng đối soát (Reconciliation)**: Kiểm tra bảng `library_policies` có đủ 2 nhóm `STUDENT` và `TEACHER`, tất cả `school_classes.grade_level` nằm trong `10..12`, và Partial Unique Index `uq_borrow_items_active_copy` hoạt động bình thường.

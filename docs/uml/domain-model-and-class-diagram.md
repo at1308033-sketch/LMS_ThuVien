@@ -1,18 +1,18 @@
-# Mô hình Miền Nghiệp vụ & Thiết kế Lớp (OOA / OOD): Hệ thống Quản lý Thư viện Trường Tiểu học & THCS
+# Mô hình Miền Nghiệp vụ & Thiết kế Lớp (OOA / OOD): Hệ thống Quản lý Thư viện Trường THPT
 
 > [!NOTE]
-> Tài liệu thuộc Giai đoạn 2 và 3 (Object-Oriented Analysis & Design) cho thiết kế mục tiêu của **School Library Management System** (Trường Tiểu học & THCS), đồng bộ trực tiếp với [Tài liệu Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md). Toàn bộ thiết kế tách bạch rõ phần **hiện trạng codebase** đang chạy trong workspace với phần **thiết kế mục tiêu** trước khi triển khai ở Giai đoạn 5.
+> Tài liệu thuộc Giai đoạn 2 và 3 (Object-Oriented Analysis & Design) của **High School Library Management System** (Trường THPT Khối 10-12), đồng bộ trực tiếp với [Tài liệu Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md) và mã nguồn tại `backend/src/core/domain/`.
 
-## 1. Đối chiếu Hiện trạng Codebase và Kiến trúc Mục tiêu
+## 1. Đối chiếu Kiến trúc Ban đầu và Mô hình Miền THPT
 
-Qua kiểm tra mã nguồn hiện tại trong `backend/`, kiến trúc đang vận hành mang đặc trưng của thư viện đại học/công cộng với các điểm giới hạn cần tái cấu trúc:
+Từ kiến trúc ban đầu dành cho thư viện công cộng/đại học, mô hình miền được chuẩn hóa hoàn toàn cho **Trường THPT (Khối 10, 11, 12)**:
 
-| Khía cạnh | Hiện trạng Codebase (`backend/`) | Thiết kế Mục tiêu (Tiểu học & THCS) |
+| Khía cạnh | Nền tảng Ban đầu | Thiết kế Hiện hành (Trường THPT) |
 | --- | --- | --- |
-| Lược đồ dữ liệu | `backend/prisma/schema.prisma` có 10 bảng (`User`, `Supplier`, `Book`, `Reader`, `Loan`, `LoanItem`, `Fine`, `Reservation`, `Notification`, `AuditLog`) và 9 Enum. `Book` gộp chung đầu sách với từng cuốn vật lý; chưa có năm học, khối, lớp. | Chuẩn hóa thành mô hình tách biệt danh mục (`Book`, `Author`, `Publisher`, `Category`) khỏi từng bản sao vật lý (`BookCopy`), đồng thời bổ sung phân cấp học vụ (`AcademicYear`, `SchoolClass`, `Student`, `Teacher`). |
-| Tính đóng gói của Entity | Chưa có lớp Domain Entity thuần TypeScript. Quy tắc chuyển trạng thái nằm trong các lớp `State` tách rời (`backend/src/core/states/`), còn service trực tiếp thao tác dữ liệu Prisma. | Domain Entities (`BookCopy`, `BorrowRequest`, `BorrowTransaction`) sở hữu trực tiếp trạng thái, phương thức chuyển trạng thái và bất biến nghiệp vụ (`BR-01` đến `BR-10`). |
-| Độc lập tầng Miền (DIP) | `IBookRepository` (`backend/src/modules/books/repositories/book.repository.interface.ts`) import trực tiếp `Book`, `Prisma` từ `@prisma/client`. Một số service nghiệp vụ như `LoansService` và `PortalService` inject thẳng `PrismaService`. | Domain Entities, Value Objects, Enums và toàn bộ Repository Interfaces thuần TypeScript 100%, không import `@nestjs/*` hay `@prisma/client`. |
-| Chính sách mượn trả | `BorrowingPolicyFactory` (`backend/src/core/strategies/borrowing-policy.strategy.ts`) định nghĩa cứng các nhóm theo `ReaderType` (`STUDENT`, `LECTURER`, `PUBLIC`). | `LibraryPolicy` lưu cấu hình động trong CSDL theo 3 nhóm (`PRIMARY_STUDENT`, `SECONDARY_STUDENT`, `TEACHER`), được đánh giá qua `IBorrowPolicyStrategy`. |
+| Lược đồ dữ liệu | 10 bảng Prisma (`User`, `Supplier`, `Book` gộp bản sao vật lý, `Reader`, `Loan`, `Fine`). Chưa có năm học, khối, lớp. | 22 bảng, 10 Enum chuẩn 3NF: tách biệt danh mục (`Book`, `Author`, `Publisher`, `Category`) khỏi từng bản sao vật lý (`BookCopy`), và bổ sung tổ chức học vụ THPT (`AcademicYear`, `SchoolClass` Khối 10-12, `Student`, `Teacher`). |
+| Tính đóng gói của Entity | Quy tắc nằm rải rác ở service hoặc `State` tách rời. | Domain Entities (`BookCopyEntity`, `BorrowRequestEntity`, `BorrowTransactionEntity`, `SchoolClassEntity`) đóng gói trực tiếp bất biến và chuyển trạng thái (`BR-01`..`BR-10`). |
+| Độc lập tầng Miền (DIP) | `IBookRepository` import kiểu `@prisma/client`; nhiều service inject `PrismaService`. | Domain Entities, Value Objects, Enums và toàn bộ Repository Ports thuần TypeScript 100%, **0 import từ `@nestjs/*` hay `@prisma/client`**. |
+| Chính sách mượn trả | Hardcode theo `STUDENT`, `LECTURER`, `PUBLIC`. | `LibraryPolicy` lưu cấu hình động trong CSDL theo 2 nhóm THPT (`STUDENT`, `TEACHER`), được đánh giá qua `IBorrowPolicyStrategy`. |
 
 ---
 
@@ -29,10 +29,9 @@ Qua kiểm tra mã nguồn hiện tại trong `backend/`, kiến trúc đang v�
 | Identity & RBAC | `UserRole` | Mối quan hệ N-N | Liên kết N-N giữa `User` và `Role` (một tài khoản có thể đảm nhiệm nhiều vai trò khi cần). |
 | Identity & RBAC | `RolePermission` | Mối quan hệ N-N | Liên kết N-N giữa `Role` và `Permission` theo mô hình RBAC chuẩn. |
 | Academic | `AcademicYear` | Entity | Quản lý niên khóa học tập (ví dụ `2025-2026`), mốc bắt đầu/kết thúc và cờ niên khóa hiện hành. |
-| Academic | `SchoolClass` | Entity | Lớp học thuộc một `AcademicYear`, mang thông tin khối lớp (`gradeLevel` 1..9) và cấp học (`EducationStage`). |
-| Academic | `Student` | Entity | Hồ sơ học sinh gắn với một `SchoolClass`, `User` và `LibraryCardNumber`; thực thi `IBorrowerProfile`. |
+| Academic | `SchoolClass` | Entity | Lớp học THPT thuộc một `AcademicYear`, mang thông tin khối lớp (`gradeLevel` 10..12) và kiểm tra ràng buộc `assertValidHighSchoolGrade`. |
+| Academic | `Student` | Entity | Hồ sơ học sinh THPT gắn với một `SchoolClass`, `User` và `LibraryCardNumber`; thực thi `IBorrowerProfile`. |
 | Academic | `Teacher` | Entity | Hồ sơ giáo viên gắn với `User`, tổ bộ môn và `LibraryCardNumber`; thực thi `IBorrowerProfile`. |
-| Academic | `EducationStage` | Enum | Phân cấp trường học: `PRIMARY` (Tiểu học khối 1..5) và `SECONDARY` (THCS khối 6..9). |
 | Academic | `LibraryCardNumber` | Value Object | Số thẻ thư viện chuẩn hóa (ví dụ `LIB-2026-001`), bất biến và so sánh theo giá trị. |
 | Academic | `IBorrowerProfile` | Domain Interface | Giao diện chung cho người mượn (`Student`, `Teacher`) gồm `getPolicyGroup()`, `canBorrow()`, `getCardNumber()`. |
 | Catalog & Inventory | `Book` | Entity | Đầu sách thư mục (`title`, `isbn`, `publishYear`, `recommendedStage`, liên kết `Category` và `Publisher`), không đại diện cho một cuốn vật lý đơn lẻ. |
@@ -52,7 +51,7 @@ Qua kiểm tra mã nguồn hiện tại trong `backend/`, kiến trúc đang v�
 | Circulation & Policy | `BorrowRequestStatus` | Enum | Vòng đời yêu cầu mượn: `Pending`, `Approved`, `Rejected`, `Cancelled`. |
 | Circulation & Policy | `BorrowTransactionStatus` | Enum | Vòng đời giao dịch mượn: `Borrowed`, `Returned`, `Overdue`, `Lost`. |
 | Circulation & Policy | `BorrowItemStatus` | Enum | Trạng thái từng bản sao trong phiếu mượn: `Borrowed`, `Returned`, `Damaged`, `Lost`. |
-| Circulation & Policy | `BorrowerPolicyGroup` | Enum | Nhóm áp dụng chính sách theo `BR-08`: `PRIMARY_STUDENT`, `SECONDARY_STUDENT`, `TEACHER`. |
+| Circulation & Policy | `BorrowerPolicyGroup` | Enum | Nhóm áp dụng chính sách theo `BR-08`: `STUDENT`, `TEACHER`. |
 | Circulation & Policy | `Notification` | Entity | Thông báo gửi tới người dùng (`userId`, tiêu đề, nội dung, loại, trạng thái đã đọc). |
 | Circulation & Policy | `NotificationType` | Enum | Mức độ thông báo: `INFO`, `SUCCESS`, `WARNING`, `ERROR`. |
 | Circulation & Policy | `AuditLog` | Entity | Bản ghi nhật ký thao tác hệ thống bất biến phục vụ tra soát theo `BR-10`. |
@@ -68,7 +67,7 @@ Trong thiết kế mục tiêu, `Student` và `Teacher` không kế thừa từ 
 2. **Thuộc tính và vòng đời không tương đồng**: `Student` gắn chặt với `SchoolClass` và `AcademicYear` (thay đổi theo từng năm học, phân biệt `PRIMARY` và `SECONDARY`), trong khi `Teacher` gắn với mã giáo viên và tổ bộ môn. Việc dùng Composition/Association (`User "1" --> "0..1" Student`, `User "1" --> "0..1" Teacher`) cho phép quản trị viên tạo trước hồ sơ lớp học/học sinh rồi liên kết tài khoản đăng nhập sau mà không cần đa kế thừa hay bảng cha cồng kềnh.
 3. **Tránh `BasePersonService` dư thừa**: Trong kiến trúc NestJS, nghiệp vụ quản lý lớp/học sinh (`AcademicService`) và nghiệp vụ kiểm tra tư cách mượn sách khác nhau hoàn toàn. Gom chung vào một `BasePersonService` tạo ra các phương thức ghi đè rỗng hoặc điều kiện rẽ nhánh `if (type === 'STUDENT')`.
 4. **Đa hình gọn nhẹ qua `IBorrowerProfile`**: Để `BorrowingService` kiểm tra tư cách mượn của học sinh và giáo viên bằng cùng một luồng xử lý, cả `Student` và `Teacher` cùng cài đặt giao diện **`IBorrowerProfile`** với 3 phương thức tối thiểu:
-   - `getPolicyGroup(): BorrowerPolicyGroup`: `Student` dựa vào `schoolClass.educationStage` để trả về `PRIMARY_STUDENT` hoặc `SECONDARY_STUDENT`; `Teacher` trả về `TEACHER`.
+   - `getPolicyGroup(): BorrowerPolicyGroup`: `Student` trả về `BorrowerPolicyGroup.STUDENT` (áp dụng thống nhất cho Khối 10-12 THPT); `Teacher` trả về `BorrowerPolicyGroup.TEACHER`.
    - `canBorrow(): boolean`: kiểm tra điều kiện hồ sơ theo `BR-02` (ví dụ `Student` phải thuộc `SchoolClass` trong `AcademicYear` đang hoạt động và có thẻ hợp lệ).
    - `getCardNumber(): LibraryCardNumber`: trả về số thẻ thư viện của người mượn.
 
@@ -112,7 +111,7 @@ Thiết kế giữ lại đúng 5 pattern giải quyết trực tiếp yêu cầ
 
 1. **Repository Pattern**: Che giấu Prisma ORM phía sau các port nhỏ (`IBookCatalogRepository`, `IBookCopyRepository`, `IBorrowRequestRepository`, `IBorrowTransactionRepository`, `IPolicyRepository`, `IAcademicRepository`), giúp unit test toàn bộ nghiệp vụ mượn trả bằng in-memory mock mà không cần kết nối NeonDB.
 2. **Dependency Injection**: Tận dụng IoC container của NestJS để tiêm các concrete repository và strategy thông qua interface/token ở Composition Root (`*.module.ts`), giữ tầng Domain không phụ thuộc framework.
-3. **Strategy Pattern**: Dùng `IBorrowPolicyStrategy` (`ConfigurableBorrowPolicyStrategy`) để áp dụng quy tắc động từ bảng `LibraryPolicy` cho từng `BorrowerPolicyGroup` (`PRIMARY_STUDENT`, `SECONDARY_STUDENT`, `TEACHER`), tránh rải `if/else` kiểm tra hạn mức và số ngày gia hạn trong `BorrowingService`.
+3. **Strategy Pattern**: Dùng `IBorrowPolicyStrategy` (`ConfigurableBorrowPolicyStrategy`) để áp dụng quy tắc động từ bảng `LibraryPolicy` cho từng `BorrowerPolicyGroup` (`STUDENT`, `TEACHER`), tránh rải `if/else` kiểm tra hạn mức và số ngày gia hạn trong `BorrowingService`.
 4. **Factory Pattern**: Giữ `DomainIdFactory` để sinh đồng nhất mã nghiệp vụ (`BK-*`, `CP-*`, `BR-*`, `BT-*`, `NT-*`, `AL-*`) và số thẻ `LibraryCardNumber`.
 5. **Observer / Domain Events**: Khi `BorrowRequest` được duyệt/từ chối, `BorrowTransaction` được tạo/trả/gia hạn hoặc phát hiện quá hạn, `BorrowingService` phát sự kiện qua `DomainEventPublisher` để `NotificationEventListener` tạo `Notification` (`FR-06.1`) và `AuditLogEventListener` ghi `AuditLog` (`BR-10`).
 
@@ -139,16 +138,9 @@ classDiagram
         INACTIVE
     }
 
-    class EducationStage {
-        <<enumeration>>
-        PRIMARY
-        SECONDARY
-    }
-
     class BorrowerPolicyGroup {
         <<enumeration>>
-        PRIMARY_STUDENT
-        SECONDARY_STUDENT
+        STUDENT
         TEACHER
     }
 
@@ -261,7 +253,7 @@ classDiagram
         -academicYearId: string
         -name: string
         -gradeLevel: number
-        -educationStage: EducationStage
+        +assertValidHighSchoolGrade(grade: number) void
         +isActiveClass() boolean
     }
 
@@ -271,7 +263,7 @@ classDiagram
         -schoolClassId: string
         -studentCode: string
         -cardNumber: LibraryCardNumber
-        -educationStage: EducationStage
+        -gradeLevel: number
         -academicActive: boolean
         +getPolicyGroup() BorrowerPolicyGroup
         +canBorrow() boolean
@@ -297,7 +289,8 @@ classDiagram
         -publishYear: number
         -categoryId: string
         -publisherId: string
-        -recommendedStage: EducationStage
+        -recommendedGradeMin: number
+        -recommendedGradeMax: number
     }
 
     class Author {

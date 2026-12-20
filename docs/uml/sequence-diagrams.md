@@ -1,12 +1,12 @@
-# Sơ đồ Tuần tự (UML Sequence Diagrams): Hệ thống Quản lý Thư viện Trường Tiểu học & THCS
+# Sơ đồ Tuần tự (UML Sequence Diagrams): Hệ thống Quản lý Thư viện Trường THPT
 
 > [!NOTE]
-> Tài liệu thuộc Giai đoạn 3 (Object-Oriented Design) cho định hướng thiết kế lại **School Library Management System** (Trường Tiểu học & Trung học cơ sở), đồng bộ với [Phân tích Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md).
-> Tất cả các sơ đồ tuần tự dưới đây mô tả **kiến trúc phân lớp hướng đối tượng mục tiêu (Target OOP Layered Architecture)**: `Controller -> Application Service -> Domain Entity / Strategy -> Repository Interface / Prisma Transaction Adapter -> EventBus`, tách biệt hoàn toàn logic nghiệp vụ và Domain Entity khỏi `@prisma/client`.
+> Tài liệu thuộc Giai đoạn 3 (Object-Oriented Design) cho **High School Library Management System** (Trường Trung học Phổ thông - THPT Khối 10-12), đồng bộ với [Phân tích Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md).
+> Tất cả các sơ đồ tuần tự dưới đây mô tả **kiến trúc phân lớp hướng đối tượng thực tế của hệ thống**: `Controller -> Application Service -> Domain Entity / Strategy -> Repository Interface / Prisma Transaction Adapter -> EventBus`, tách biệt hoàn toàn logic nghiệp vụ và Domain Entity khỏi `@prisma/client`.
 
 ## Quy ước chung trong Sơ đồ Tuần tự
 
-- **4 Actors**: `Administrator`, `Librarian`, `Teacher`, `Student` (phân cấp Tiểu học khối 1-5 và THCS khối 6-9).
+- **4 Actors**: `Administrator`, `Librarian`, `Teacher`, `Student` (Học sinh THPT Khối 10, 11, 12).
 - **3 Vòng đời trạng thái tách biệt**:
   - `BorrowRequestStatus`: `Pending`, `Approved`, `Rejected`, `Cancelled`.
   - `BorrowTransactionStatus`: `Borrowed`, `Returned`, `Overdue`, `Lost`.
@@ -106,7 +106,7 @@ sequenceDiagram
         CatalogService->>CatalogService: Anh xa sang CatalogBookDto (chi gom thong tin dau sach va availableCopyCount, loai bo ban ghi bao tri noi bo)
         CatalogService-->>CatalogController: PaginatedCatalogDto(items, total)
         CatalogController-->>CatalogUI: 200 OK (Danh sach dau sach va so ban sao Available)
-        CatalogUI-->>DocGia: Hien thi ket qua tra cuu (phu hop giao dien Tieu hoc / THCS / Giao vien)
+        CatalogUI-->>DocGia: Hien thi ket qua tra cuu (phan trang + bo loc khoi 10-12 THPT)
     end
 ```
 
