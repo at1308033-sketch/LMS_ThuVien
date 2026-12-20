@@ -1,5 +1,5 @@
-// NeonDB (PostgreSQL) Prisma Schema for LMS ThuVien
-// Normalized relational schema supporting Object-Oriented System Design
+// NeonDB (PostgreSQL) Prisma Schema for School Library Management System
+// Trường Tiểu học & THCS — Chuẩn hóa 3NF (22 bảng, 11 enum)
 
 generator client {
   provider      = "prisma-client-js"
@@ -12,49 +12,75 @@ datasource db {
   directUrl = env("DIRECT_URL")
 }
 
-enum UserRole {
-  ADMIN
-  LIBRARIAN
-}
+// ---------------------------------------------------------------------------
+// Enums
+// ---------------------------------------------------------------------------
 
-enum BookStatus {
-  AVAILABLE
-  BORROWED
-  MAINTENANCE
-}
-
-enum ReaderType {
-  STUDENT
-  LECTURER
-  PUBLIC
-}
-
-enum ReaderStatus {
+enum UserStatus {
   ACTIVE
   LOCKED
+  INACTIVE
 }
 
-enum LoanStatus {
+enum EducationLevel {
+  PRIMARY
+  SECONDARY
+}
+
+enum ReaderCardStatus {
+  ACTIVE
+  LOCKED
+  EXPIRED
+}
+
+enum BookCopyCondition {
+  GOOD
+  WORN
+  DAMAGED
+  LOST
+}
+
+enum BookCopyStatus {
+  AVAILABLE
+  RESERVED
   BORROWED
-  OVERDUE
-  RETURNED
+  DAMAGED
+  LOST
 }
 
-enum FineStatus {
-  UNPAID
-  PAID
-}
-
-enum ReservationStatus {
+enum BorrowRequestStatus {
   PENDING
-  NOTIFIED
-  FULFILLED
+  APPROVED
+  REJECTED
   CANCELLED
 }
 
-enum SupplierStatus {
-  ACTIVE
-  PAUSED
+enum BorrowTransactionStatus {
+  BORROWED
+  OVERDUE
+  RETURNED
+  LOST
+}
+
+enum RenewalRequestStatus {
+  NONE
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum BorrowItemStatus {
+  BORROWED
+  OVERDUE
+  RETURNED
+  DAMAGED
+  LOST
+}
+
+enum PolicyTargetGroup {
+  PRIMARY_STUDENT
+  SECONDARY_STUDENT
+  TEACHER
 }
 
 enum NotificationType {
@@ -64,182 +90,459 @@ enum NotificationType {
   ERROR
 }
 
+// ---------------------------------------------------------------------------
+// Group 1: Identity & RBAC (users, roles, permissions, user_roles, role_permissions)
+// ---------------------------------------------------------------------------
+
 model User {
-  id           Int        @id @default(autoincrement())
-  name         String
-  email        String     @unique
-  passwordHash String     @map("password_hash")
-  role         UserRole   @default(LIBRARIAN)
-  createdAt    DateTime   @default(now()) @map("created_at")
-  updatedAt    DateTime   @updatedAt @map("updated_at")
+  id                  String     @id @default(uuid()) @db.Uuid
+  username            String     @unique @db.VarChar(50)
+  email               String     @unique @db.VarChar(150)
+  passwordHash        String     @map("password_hash") @db.VarChar(255)
+  fullName            String     @map("full_name") @db.VarChar(120)
+  avatarUrl           String?    @map("avatar_url")
+  status              UserStatus @default(ACTIVE)
+  failedLoginAttempts Int        @default(0) @map("failed_login_attempts") @db.SmallInt
+  lockedUntil         DateTime?  @map("locked_until")
+  lastLoginAt         DateTime?  @map("last_login_at")
+  createdAt           DateTime   @default(now()) @map("created_at")
+  updatedAt           DateTime   @updatedAt @map("updated_at")
+  deletedAt           DateTime?  @map("deleted_at")
 
-  createdLoans Loan[]     @relation("LoanCreatedBy")
-  auditLogs    AuditLog[]
+  userRoles              UserRole[]          @relation("UserRoles")
+  assignedRoles          UserRole[]          @relation("AssignedUserRoles")
+  studentProfile         Student?
+  teacherProfile         Teacher?
+  submittedRequests      BorrowRequest[]     @relation("RequestedBorrows")
+  reviewedRequests       BorrowRequest[]     @relation("ReviewedBorrows")
+  borrowedTransactions   BorrowTransaction[] @relation("BorrowedTransactions")
+  checkedOutTransactions BorrowTransaction[] @relation("CheckedOutTransactions")
+  receivedReturns        BorrowItem[]        @relation("ReceivedReturns")
+  updatedPolicies        LibraryPolicy[]     @relation("UpdatedPolicies")
+  notifications          Notification[]
+  auditLogs              AuditLog[]
 
+  @@index([status])
   @@map("users")
 }
 
-model Supplier {
-  id        String         @id
-  name      String
-  contact   String
-  phone     String
-  email     String
-  bookCount Int            @default(0) @map("book_count")
-  status    SupplierStatus @default(ACTIVE)
-  createdAt DateTime       @default(now()) @map("created_at")
-  updatedAt DateTime       @updatedAt @map("updated_at")
+model Role {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(50)
+  name        String   @db.VarChar(100)
+  description String?
+  isSystem    Boolean  @default(false) @map("is_system")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
 
-  books     Book[]
+  userRoles       UserRole[]
+  rolePermissions RolePermission[]
 
-  @@map("suppliers")
+  @@map("roles")
+}
+
+model Permission {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(80)
+  module      String   @db.VarChar(50)
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  rolePermissions RolePermission[]
+
+  @@map("permissions")
+}
+
+model UserRole {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @map("user_id") @db.Uuid
+  roleId     String   @map("role_id") @db.Uuid
+  assignedBy String?  @map("assigned_by") @db.Uuid
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user           User  @relation("UserRoles", fields: [userId], references: [id], onDelete: Cascade)
+  role           Role  @relation(fields: [roleId], references: [id], onDelete: Restrict)
+  assignedByUser User? @relation("AssignedUserRoles", fields: [assignedBy], references: [id], onDelete: SetNull)
+
+  @@unique([userId, roleId])
+  @@index([roleId])
+  @@map("user_roles")
+}
+
+model RolePermission {
+  id           String   @id @default(uuid()) @db.Uuid
+  roleId       String   @map("role_id") @db.Uuid
+  permissionId String   @map("permission_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@unique([roleId, permissionId])
+  @@map("role_permissions")
+}
+
+// ---------------------------------------------------------------------------
+// Group 2: Academic & Profiles (academic_years, school_classes, students, teachers)
+// ---------------------------------------------------------------------------
+
+model AcademicYear {
+  id        String   @id @default(uuid()) @db.Uuid
+  code      String   @unique @db.VarChar(20)
+  name      String   @db.VarChar(100)
+  startDate DateTime @map("start_date") @db.Date
+  endDate   DateTime @map("end_date") @db.Date
+  isActive  Boolean  @default(false) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  classes SchoolClass[]
+
+  @@index([isActive])
+  @@map("academic_years")
+}
+
+model SchoolClass {
+  id                String         @id @default(uuid()) @db.Uuid
+  academicYearId    String         @map("academic_year_id") @db.Uuid
+  homeroomTeacherId String?        @map("homeroom_teacher_id") @db.Uuid
+  name              String         @db.VarChar(30)
+  gradeLevel        Int            @map("grade_level") @db.SmallInt
+  educationLevel    EducationLevel @map("education_level")
+  createdAt         DateTime       @default(now()) @map("created_at")
+  updatedAt         DateTime       @updatedAt @map("updated_at")
+  deletedAt         DateTime?      @map("deleted_at")
+
+  academicYear    AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
+  homeroomTeacher Teacher?     @relation("HomeroomTeacher", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
+  students        Student[]
+
+  @@unique([academicYearId, name])
+  @@index([educationLevel, gradeLevel])
+  @@map("school_classes")
+}
+
+model Student {
+  id                String           @id @default(uuid()) @db.Uuid
+  userId            String           @unique @map("user_id") @db.Uuid
+  schoolClassId     String           @map("school_class_id") @db.Uuid
+  studentCode       String           @unique @map("student_code") @db.VarChar(30)
+  libraryCardNumber String           @unique @map("library_card_number") @db.VarChar(30)
+  cardStatus        ReaderCardStatus @default(ACTIVE) @map("card_status")
+  dateOfBirth       DateTime?        @map("date_of_birth") @db.Date
+  gender            String?          @db.VarChar(20)
+  guardianName      String?          @map("guardian_name") @db.VarChar(120)
+  guardianPhone     String?          @map("guardian_phone") @db.VarChar(20)
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  deletedAt         DateTime?        @map("deleted_at")
+
+  user        User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  schoolClass SchoolClass @relation(fields: [schoolClassId], references: [id], onDelete: Restrict)
+
+  @@index([schoolClassId])
+  @@index([cardStatus])
+  @@map("students")
+}
+
+model Teacher {
+  id                String           @id @default(uuid()) @db.Uuid
+  userId            String           @unique @map("user_id") @db.Uuid
+  teacherCode       String           @unique @map("teacher_code") @db.VarChar(30)
+  libraryCardNumber String           @unique @map("library_card_number") @db.VarChar(30)
+  department        String?          @db.VarChar(100)
+  phone             String?          @db.VarChar(20)
+  cardStatus        ReaderCardStatus @default(ACTIVE) @map("card_status")
+  createdAt         DateTime         @default(now()) @map("created_at")
+  updatedAt         DateTime         @updatedAt @map("updated_at")
+  deletedAt         DateTime?        @map("deleted_at")
+
+  user            User          @relation(fields: [userId], references: [id], onDelete: Restrict)
+  homeroomClasses SchoolClass[] @relation("HomeroomTeacher")
+
+  @@index([cardStatus])
+  @@map("teachers")
+}
+
+// ---------------------------------------------------------------------------
+// Group 3: Catalog & Inventory (authors, publishers, categories, books, book_authors, book_copies)
+// ---------------------------------------------------------------------------
+
+model Author {
+  id          String   @id @default(uuid()) @db.Uuid
+  name        String   @db.VarChar(150)
+  biography   String?
+  nationality String?  @db.VarChar(80)
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  bookAuthors BookAuthor[]
+
+  @@index([name])
+  @@map("authors")
+}
+
+model Publisher {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String   @unique @db.VarChar(150)
+  address   String?
+  phone     String?  @db.VarChar(20)
+  email     String?  @db.VarChar(150)
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  books Book[]
+
+  @@map("publishers")
+}
+
+model Category {
+  id          String   @id @default(uuid()) @db.Uuid
+  code        String   @unique @db.VarChar(40)
+  name        String   @unique @db.VarChar(100)
+  parentId    String?  @map("parent_id") @db.Uuid
+  description String?
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  parent   Category?  @relation("CategoryTree", fields: [parentId], references: [id], onDelete: SetNull)
+  children Category[] @relation("CategoryTree")
+  books    Book[]
+
+  @@map("categories")
 }
 
 model Book {
-  code        String       @id
-  cover       String?
-  title       String
-  author      String
-  category    String
-  isbn        String?
-  publishYear Int?         @map("publish_year")
-  description String?
-  status      BookStatus   @default(AVAILABLE)
-  supplierId  String?      @map("supplier_id")
-  createdAt   DateTime     @default(now()) @map("created_at")
-  updatedAt   DateTime     @updatedAt @map("updated_at")
+  id                  String    @id @default(uuid()) @db.Uuid
+  isbn                String?   @unique @db.VarChar(20)
+  title               String    @db.VarChar(255)
+  subtitle            String?   @db.VarChar(255)
+  categoryId          String    @map("category_id") @db.Uuid
+  publisherId         String?   @map("publisher_id") @db.Uuid
+  publishYear         Int?      @map("publish_year") @db.SmallInt
+  language            String    @default("Tiếng Việt") @db.VarChar(40)
+  pageCount           Int?      @map("page_count")
+  recommendedGradeMin Int?      @map("recommended_grade_min") @db.SmallInt
+  recommendedGradeMax Int?      @map("recommended_grade_max") @db.SmallInt
+  coverUrl            String?   @map("cover_url")
+  description         String?
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+  deletedAt           DateTime? @map("deleted_at")
 
-  supplier     Supplier?     @relation(fields: [supplierId], references: [id], onDelete: SetNull)
-  loanItems    LoanItem[]
-  reservations Reservation[]
+  category           Category            @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  publisher          Publisher?          @relation(fields: [publisherId], references: [id], onDelete: SetNull)
+  bookAuthors        BookAuthor[]
+  copies             BookCopy[]
+  borrowRequestItems BorrowRequestItem[]
 
-  @@index([category])
-  @@index([status])
+  @@index([categoryId])
+  @@index([recommendedGradeMin, recommendedGradeMax])
   @@map("books")
 }
 
-model Reader {
-  id        String       @id
-  name      String
-  card      String       @unique
-  phone     String
-  email     String       @unique
-  type      ReaderType   @default(STUDENT)
-  status    ReaderStatus @default(ACTIVE)
-  createdAt DateTime     @default(now()) @map("created_at")
-  updatedAt DateTime     @updatedAt @map("updated_at")
+model BookAuthor {
+  id          String   @id @default(uuid()) @db.Uuid
+  bookId      String   @map("book_id") @db.Uuid
+  authorId    String   @map("author_id") @db.Uuid
+  authorOrder Int      @default(1) @map("author_order") @db.SmallInt
+  createdAt   DateTime @default(now()) @map("created_at")
 
-  loans        Loan[]
-  fines        Fine[]
-  reservations Reservation[]
+  book   Book   @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  author Author @relation(fields: [authorId], references: [id], onDelete: Restrict)
 
+  @@unique([bookId, authorId])
+  @@map("book_authors")
+}
+
+model BookCopy {
+  id                String            @id @default(uuid()) @db.Uuid
+  bookId            String            @map("book_id") @db.Uuid
+  copyCode          String            @unique @map("copy_code") @db.VarChar(40)
+  shelfLocation     String?           @map("shelf_location") @db.VarChar(60)
+  condition         BookCopyCondition @default(GOOD)
+  status            BookCopyStatus    @default(AVAILABLE)
+  acquiredAt        DateTime?         @map("acquired_at") @db.Date
+  acquisitionSource String?           @map("acquisition_source") @db.VarChar(150)
+  unitPrice         Decimal?          @map("unit_price") @db.Decimal(12, 2)
+  notes             String?
+  createdAt         DateTime          @default(now()) @map("created_at")
+  updatedAt         DateTime          @updatedAt @map("updated_at")
+  deletedAt         DateTime?         @map("deleted_at")
+
+  book               Book                @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  borrowRequestItems BorrowRequestItem[] @relation("AssignedRequestCopy")
+  borrowItems        BorrowItem[]
+
+  @@index([bookId, status])
   @@index([status])
-  @@map("readers")
+  @@map("book_copies")
 }
 
-model Loan {
-  id          String     @id
-  readerId    String     @map("reader_id")
-  createdById Int?       @map("created_by_id")
-  loanDate    DateTime   @map("loan_date") @db.Date
-  dueDate     DateTime   @map("due_date") @db.Date
-  returnDate  DateTime?  @map("return_date") @db.Date
-  renewCount  Int        @default(0) @map("renew_count")
-  status      LoanStatus @default(BORROWED)
-  notes       String?
-  createdAt   DateTime   @default(now()) @map("created_at")
-  updatedAt   DateTime   @updatedAt @map("updated_at")
+// ---------------------------------------------------------------------------
+// Group 4: Circulation (borrow_requests, borrow_request_items, borrow_transactions, borrow_items)
+// ---------------------------------------------------------------------------
 
-  reader    Reader     @relation(fields: [readerId], references: [id], onDelete: Restrict)
-  createdBy User?      @relation("LoanCreatedBy", fields: [createdById], references: [id], onDelete: SetNull)
-  items     LoanItem[]
-  fines     Fine[]
+model BorrowRequest {
+  id               String              @id @default(uuid()) @db.Uuid
+  requestCode      String              @unique @map("request_code") @db.VarChar(40)
+  requesterUserId  String              @map("requester_user_id") @db.Uuid
+  reviewedByUserId String?             @map("reviewed_by_user_id") @db.Uuid
+  status           BorrowRequestStatus @default(PENDING)
+  requestedAt      DateTime            @default(now()) @map("requested_at")
+  reviewedAt       DateTime?           @map("reviewed_at")
+  holdExpiresAt    DateTime?           @map("hold_expires_at")
+  cancelledAt      DateTime?           @map("cancelled_at")
+  rejectionReason  String?             @map("rejection_reason")
+  notes            String?
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
 
-  @@index([readerId])
-  @@index([status])
-  @@index([loanDate])
-  @@map("loans")
+  requester   User                @relation("RequestedBorrows", fields: [requesterUserId], references: [id], onDelete: Restrict)
+  reviewedBy  User?               @relation("ReviewedBorrows", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+  items       BorrowRequestItem[]
+  transaction BorrowTransaction?
+
+  @@index([requesterUserId, status])
+  @@index([status, holdExpiresAt])
+  @@map("borrow_requests")
 }
 
-model LoanItem {
-  id         Int       @id @default(autoincrement())
-  loanId     String    @map("loan_id")
-  bookCode   String    @map("book_code")
-  returnedAt DateTime? @map("returned_at")
+model BorrowRequestItem {
+  id              String   @id @default(uuid()) @db.Uuid
+  borrowRequestId String   @map("borrow_request_id") @db.Uuid
+  bookId          String   @map("book_id") @db.Uuid
+  quantity        Int      @default(1) @db.SmallInt
+  assignedCopyId  String?  @map("assigned_copy_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
 
-  loan Loan @relation(fields: [loanId], references: [id], onDelete: Cascade)
-  book Book @relation(fields: [bookCode], references: [code], onDelete: Restrict)
+  borrowRequest BorrowRequest @relation(fields: [borrowRequestId], references: [id], onDelete: Restrict)
+  book          Book          @relation(fields: [bookId], references: [id], onDelete: Restrict)
+  assignedCopy  BookCopy?     @relation("AssignedRequestCopy", fields: [assignedCopyId], references: [id], onDelete: Restrict)
 
-  @@unique([loanId, bookCode])
-  @@index([bookCode])
-  @@map("loan_items")
+  @@unique([borrowRequestId, bookId])
+  @@map("borrow_request_items")
 }
 
-model Fine {
-  id         String     @id
-  loanId     String?    @map("loan_id")
-  readerId   String     @map("reader_id")
-  amount     Int        @default(0)
-  reason     String
-  status     FineStatus @default(UNPAID)
-  issuedDate DateTime   @default(now()) @map("issued_date") @db.Date
-  paidAt     DateTime?  @map("paid_at")
-  createdAt  DateTime   @default(now()) @map("created_at")
-  updatedAt  DateTime   @updatedAt @map("updated_at")
+model BorrowTransaction {
+  id                   String                  @id @default(uuid()) @db.Uuid
+  transactionCode      String                  @unique @map("transaction_code") @db.VarChar(40)
+  borrowerUserId       String                  @map("borrower_user_id") @db.Uuid
+  librarianUserId      String                  @map("librarian_user_id") @db.Uuid
+  borrowRequestId      String?                 @unique @map("borrow_request_id") @db.Uuid
+  policyId             String                  @map("policy_id") @db.Uuid
+  borrowDate           DateTime                @map("borrow_date") @db.Date
+  dueDate              DateTime                @map("due_date") @db.Date
+  returnDate           DateTime?               @map("return_date") @db.Date
+  renewCount           Int                     @default(0) @map("renew_count") @db.SmallInt
+  renewalRequestStatus RenewalRequestStatus    @default(NONE) @map("renewal_request_status")
+  renewalRequestedAt   DateTime?               @map("renewal_requested_at")
+  renewalReviewNote    String?                 @map("renewal_review_note")
+  status               BorrowTransactionStatus @default(BORROWED)
+  notes                String?
+  createdAt            DateTime                @default(now()) @map("created_at")
+  updatedAt            DateTime                @updatedAt @map("updated_at")
 
-  loan   Loan?  @relation(fields: [loanId], references: [id], onDelete: SetNull)
-  reader Reader @relation(fields: [readerId], references: [id], onDelete: Restrict)
+  borrower      User           @relation("BorrowedTransactions", fields: [borrowerUserId], references: [id], onDelete: Restrict)
+  librarian     User           @relation("CheckedOutTransactions", fields: [librarianUserId], references: [id], onDelete: Restrict)
+  borrowRequest BorrowRequest? @relation(fields: [borrowRequestId], references: [id], onDelete: Restrict)
+  policy        LibraryPolicy  @relation(fields: [policyId], references: [id], onDelete: Restrict)
+  items         BorrowItem[]
 
-  @@index([readerId])
-  @@index([status])
-  @@map("fines")
+  @@index([status, dueDate])
+  @@index([borrowerUserId, status])
+  @@index([renewalRequestStatus])
+  @@map("borrow_transactions")
 }
 
-model Reservation {
-  id           String            @id
-  bookCode     String            @map("book_code")
-  readerId     String?           @map("reader_id")
-  readerName   String            @map("reader_name")
-  email        String
-  phone        String?
-  notifyMethod String            @default("email") @map("notify_method")
-  notes        String?
-  status       ReservationStatus @default(PENDING)
-  reservedAt   DateTime          @default(now()) @map("reserved_at")
-  createdAt    DateTime          @default(now()) @map("created_at")
-  updatedAt    DateTime          @updatedAt @map("updated_at")
+model BorrowItem {
+  id                  String             @id @default(uuid()) @db.Uuid
+  borrowTransactionId String             @map("borrow_transaction_id") @db.Uuid
+  bookCopyId          String             @map("book_copy_id") @db.Uuid
+  status              BorrowItemStatus   @default(BORROWED)
+  returnedAt          DateTime?          @map("returned_at")
+  returnedToUserId    String?            @map("returned_to_user_id") @db.Uuid
+  returnCondition     BookCopyCondition? @map("return_condition")
+  violationNote       String?            @map("violation_note")
+  compensationAmount  Decimal?           @map("compensation_amount") @db.Decimal(12, 2)
+  createdAt           DateTime           @default(now()) @map("created_at")
+  updatedAt           DateTime           @updatedAt @map("updated_at")
 
-  book   Book    @relation(fields: [bookCode], references: [code], onDelete: Cascade)
-  reader Reader? @relation(fields: [readerId], references: [id], onDelete: SetNull)
+  transaction    BorrowTransaction @relation(fields: [borrowTransactionId], references: [id], onDelete: Restrict)
+  bookCopy       BookCopy          @relation(fields: [bookCopyId], references: [id], onDelete: Restrict)
+  returnedToUser User?             @relation("ReceivedReturns", fields: [returnedToUserId], references: [id], onDelete: SetNull)
 
-  @@index([bookCode])
-  @@index([status])
-  @@map("reservations")
+  @@unique([borrowTransactionId, bookCopyId])
+  @@index([bookCopyId, status])
+  @@map("borrow_items")
 }
+
+// ---------------------------------------------------------------------------
+// Group 5: Dynamic Library Policies
+// ---------------------------------------------------------------------------
+
+model LibraryPolicy {
+  id                     String            @id @default(uuid()) @db.Uuid
+  targetGroup            PolicyTargetGroup @unique @map("target_group")
+  maxConcurrentBooks     Int               @map("max_concurrent_books") @db.SmallInt
+  defaultLoanDays        Int               @map("default_loan_days") @db.SmallInt
+  maxRenewals            Int               @map("max_renewals") @db.SmallInt
+  renewalDays            Int               @map("renewal_days") @db.SmallInt
+  reservationHoldDays    Int               @map("reservation_hold_days") @db.SmallInt
+  allowOverdueRenewal    Boolean           @default(false) @map("allow_overdue_renewal")
+  damageCompensationRate Decimal           @default(1.00) @map("damage_compensation_rate") @db.Decimal(5, 2)
+  isActive               Boolean           @default(true) @map("is_active")
+  updatedBy              String?           @map("updated_by") @db.Uuid
+  createdAt              DateTime          @default(now()) @map("created_at")
+  updatedAt              DateTime          @updatedAt @map("updated_at")
+
+  updatedByUser User?               @relation("UpdatedPolicies", fields: [updatedBy], references: [id], onDelete: SetNull)
+  transactions  BorrowTransaction[]
+
+  @@map("library_policies")
+}
+
+// ---------------------------------------------------------------------------
+// Group 6: Notifications & Immutable Audit Logs
+// ---------------------------------------------------------------------------
 
 model Notification {
-  id        String           @id
-  title     String
-  message   String
-  type      NotificationType @default(INFO)
-  isRead    Boolean          @default(false) @map("is_read")
-  createdAt DateTime         @default(now()) @map("created_at")
+  id            String           @id @default(uuid()) @db.Uuid
+  userId        String           @map("user_id") @db.Uuid
+  type          NotificationType @default(INFO)
+  eventType     String           @default("SYSTEM") @map("event_type") @db.VarChar(50)
+  title         String           @db.VarChar(200)
+  message       String
+  referenceType String?          @map("reference_type") @db.VarChar(50)
+  referenceId   String?          @map("reference_id") @db.Uuid
+  isRead        Boolean          @default(false) @map("is_read")
+  readAt        DateTime?        @map("read_at")
+  createdAt     DateTime         @default(now()) @map("created_at")
 
-  @@index([isRead])
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isRead, createdAt])
   @@map("notifications")
 }
 
 model AuditLog {
-  id         String   @id
-  action     String
-  details    String   @default("")
-  actorName  String   @default("System") @map("actor_name")
-  actorEmail String?  @map("actor_email")
-  userId     Int?     @map("user_id")
-  createdAt  DateTime @default(now()) @map("created_at")
+  id          String   @id @default(uuid()) @db.Uuid
+  actorUserId String?  @map("actor_user_id") @db.Uuid
+  actorEmail  String?  @map("actor_email") @db.VarChar(150)
+  action      String   @db.VarChar(80)
+  entityType  String   @default("SYSTEM") @map("entity_type") @db.VarChar(60)
+  entityId    String?  @map("entity_id") @db.Uuid
+  oldValues   Json?    @map("old_values")
+  newValues   Json?    @map("new_values")
+  ipAddress   String?  @map("ip_address") @db.VarChar(45)
+  createdAt   DateTime @default(now()) @map("created_at")
 
-  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+  actorUser User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
 
   @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([action, createdAt])
   @@map("audit_logs")
 }
