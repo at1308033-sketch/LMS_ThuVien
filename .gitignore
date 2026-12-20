@@ -14,6 +14,10 @@ coverage/
 .env.local
 .env.*.local
 
+# Database seed scripts (local only)
+backend/prisma/seed.ts
+backend/prisma/*seed*.sql
+
 # OS & editor
 .DS_Store
 Thumbs.db

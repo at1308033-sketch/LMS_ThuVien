@@ -1,6 +1,6 @@
 -- =============================================================================
--- School Library Management System (Tiểu học & THCS)
--- NeonDB PostgreSQL Migration & Constraint Script (22 Tables, 11 Enums)
+-- School Library Management System (THPT - Khối 10, 11, 12)
+-- NeonDB PostgreSQL Migration & Constraint Script (22 Tables, 10 Enums)
 -- Safe for both fresh installations and upgrading the legacy 10-table schema
 -- =============================================================================
 
@@ -85,7 +85,6 @@ END $$;
 
 -- 3. Enums (idempotent creation)
 DO $$ BEGIN CREATE TYPE "UserStatus" AS ENUM ('ACTIVE', 'LOCKED', 'INACTIVE'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-DO $$ BEGIN CREATE TYPE "EducationLevel" AS ENUM ('PRIMARY', 'SECONDARY'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE TYPE "ReaderCardStatus" AS ENUM ('ACTIVE', 'LOCKED', 'EXPIRED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE TYPE "BookCopyCondition" AS ENUM ('GOOD', 'WORN', 'DAMAGED', 'LOST'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE TYPE "BookCopyStatus" AS ENUM ('AVAILABLE', 'RESERVED', 'BORROWED', 'DAMAGED', 'LOST'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
@@ -93,7 +92,7 @@ DO $$ BEGIN CREATE TYPE "BorrowRequestStatus" AS ENUM ('PENDING', 'APPROVED', 'R
 DO $$ BEGIN CREATE TYPE "BorrowTransactionStatus" AS ENUM ('BORROWED', 'OVERDUE', 'RETURNED', 'LOST'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE TYPE "RenewalRequestStatus" AS ENUM ('NONE', 'PENDING', 'APPROVED', 'REJECTED'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE TYPE "BorrowItemStatus" AS ENUM ('BORROWED', 'OVERDUE', 'RETURNED', 'DAMAGED', 'LOST'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
-DO $$ BEGIN CREATE TYPE "PolicyTargetGroup" AS ENUM ('PRIMARY_STUDENT', 'SECONDARY_STUDENT', 'TEACHER'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
+DO $$ BEGIN CREATE TYPE "PolicyTargetGroup" AS ENUM ('STUDENT', 'TEACHER'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 DO $$ BEGIN CREATE TYPE "NotificationType" AS ENUM ('INFO', 'SUCCESS', 'WARNING', 'ERROR'); EXCEPTION WHEN duplicate_object THEN NULL; END $$;
 
 -- 4. Tables
@@ -185,16 +184,11 @@ CREATE TABLE IF NOT EXISTS "school_classes" (
   "homeroom_teacher_id" UUID,
   "name" VARCHAR(30) NOT NULL,
   "grade_level" SMALLINT NOT NULL,
-  "education_level" "EducationLevel" NOT NULL,
   "created_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "updated_at" TIMESTAMP(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
   "deleted_at" TIMESTAMP(3),
   CONSTRAINT "school_classes_pkey" PRIMARY KEY ("id"),
-  CONSTRAINT "chk_school_classes_grade_level" CHECK ("grade_level" BETWEEN 1 AND 9),
-  CONSTRAINT "chk_school_classes_stage" CHECK (
-    ("grade_level" BETWEEN 1 AND 5 AND "education_level" = 'PRIMARY') OR
-    ("grade_level" BETWEEN 6 AND 9 AND "education_level" = 'SECONDARY')
-  )
+  CONSTRAINT "chk_school_classes_grade_level" CHECK ("grade_level" BETWEEN 10 AND 12)
 );
 
 CREATE TABLE IF NOT EXISTS "students" (
@@ -421,7 +415,7 @@ CREATE INDEX IF NOT EXISTS "academic_years_is_active_idx" ON "academic_years"("i
 CREATE UNIQUE INDEX IF NOT EXISTS "uq_academic_years_single_active" ON "academic_years"("is_active") WHERE "is_active" = true;
 
 CREATE UNIQUE INDEX IF NOT EXISTS "school_classes_academic_year_id_name_key" ON "school_classes"("academic_year_id", "name");
-CREATE INDEX IF NOT EXISTS "school_classes_education_level_grade_level_idx" ON "school_classes"("education_level", "grade_level");
+CREATE INDEX IF NOT EXISTS "school_classes_grade_level_idx" ON "school_classes"("grade_level");
 
 CREATE UNIQUE INDEX IF NOT EXISTS "students_user_id_key" ON "students"("user_id");
 CREATE UNIQUE INDEX IF NOT EXISTS "students_student_code_key" ON "students"("student_code");

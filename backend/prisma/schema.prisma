@@ -1,5 +1,5 @@
 // NeonDB (PostgreSQL) Prisma Schema for School Library Management System
-// Trường Tiểu học & THCS — Chuẩn hóa 3NF (22 bảng, 11 enum)
+// Trường THPT (Khối 10, 11, 12) — Chuẩn hóa 3NF (22 bảng, 10 enum)
 
 generator client {
   provider      = "prisma-client-js"
@@ -20,11 +20,6 @@ enum UserStatus {
   ACTIVE
   LOCKED
   INACTIVE
-}
-
-enum EducationLevel {
-  PRIMARY
-  SECONDARY
 }
 
 enum ReaderCardStatus {
@@ -78,8 +73,7 @@ enum BorrowItemStatus {
 }
 
 enum PolicyTargetGroup {
-  PRIMARY_STUDENT
-  SECONDARY_STUDENT
+  STUDENT
   TEACHER
 }
 
@@ -204,22 +198,21 @@ model AcademicYear {
 }
 
 model SchoolClass {
-  id                String         @id @default(uuid()) @db.Uuid
-  academicYearId    String         @map("academic_year_id") @db.Uuid
-  homeroomTeacherId String?        @map("homeroom_teacher_id") @db.Uuid
-  name              String         @db.VarChar(30)
-  gradeLevel        Int            @map("grade_level") @db.SmallInt
-  educationLevel    EducationLevel @map("education_level")
-  createdAt         DateTime       @default(now()) @map("created_at")
-  updatedAt         DateTime       @updatedAt @map("updated_at")
-  deletedAt         DateTime?      @map("deleted_at")
+  id                String    @id @default(uuid()) @db.Uuid
+  academicYearId    String    @map("academic_year_id") @db.Uuid
+  homeroomTeacherId String?   @map("homeroom_teacher_id") @db.Uuid
+  name              String    @db.VarChar(30)
+  gradeLevel        Int       @map("grade_level") @db.SmallInt
+  createdAt         DateTime  @default(now()) @map("created_at")
+  updatedAt         DateTime  @updatedAt @map("updated_at")
+  deletedAt         DateTime? @map("deleted_at")
 
   academicYear    AcademicYear @relation(fields: [academicYearId], references: [id], onDelete: Restrict)
   homeroomTeacher Teacher?     @relation("HomeroomTeacher", fields: [homeroomTeacherId], references: [id], onDelete: SetNull)
   students        Student[]
 
   @@unique([academicYearId, name])
-  @@index([educationLevel, gradeLevel])
+  @@index([gradeLevel])
   @@map("school_classes")
 }
 
