@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
-  BookStatus,
-  FineStatus,
-  LoanStatus,
-  ReservationStatus,
+  BookCopyStatus,
+  BorrowRequestStatus,
+  BorrowTransactionStatus,
+  RenewalRequestStatus,
 } from '@prisma/client';
 import { PrismaService } from '../../prisma/prisma.service';
 
@@ -11,216 +11,147 @@ import { PrismaService } from '../../prisma/prisma.service';
 export class ReportsService {
   constructor(private readonly prisma: PrismaService) {}
 
-  async summary(filters?: { from?: string; to?: string; category?: string }) {
-    const now = new Date();
-    const bookWhere: any = {};
-    if (filters?.category && filters.category !== 'Tất cả') {
-      bookWhere.category = filters.category;
-    }
-
-    const loanDateFilter: any = {};
-    if (filters?.from) loanDateFilter.gte = new Date(filters.from);
-    if (filters?.to) {
-      const end = new Date(filters.to);
-      end.setHours(23, 59, 59, 999);
-      loanDateFilter.lte = end;
-    }
-    const loanWhere: any = Object.keys(loanDateFilter).length
-      ? { loanDate: loanDateFilter }
-      : {};
-    const fineWhere: any = Object.keys(loanDateFilter).length
-      ? { issuedDate: loanDateFilter }
-      : {};
-
+  async getOverview() {
     const [
-      readers,
-      loans,
-      bookStatusGroups,
-      fineStatusGroups,
-      activeLoans,
-      overdueLoans,
-      pendingReservations,
-      categoryGroups,
-      topBookItems,
-      topReaderLoans,
-      overdueLoanRows,
+      totalTitles,
+      copyGroups,
+      activeStudents,
+      activeTeachers,
+      pendingRequests,
+      pendingRenewals,
+      overdueTransactions,
+      activeBorrowedTransactions,
+      categories,
+      overdueDetails,
+      borrowItemsForTop,
     ] = await Promise.all([
-      this.prisma.reader.count(),
-      this.prisma.loan.count({ where: loanWhere }),
-      this.prisma.book.groupBy({
-        where: bookWhere,
+      this.prisma.book.count({ where: { deletedAt: null } }),
+      this.prisma.bookCopy.groupBy({
         by: ['status'],
-        _count: { code: true },
+        where: { deletedAt: null },
+        _count: { _all: true },
       }),
-      this.prisma.fine.groupBy({
-        where: fineWhere,
-        by: ['status'],
-        _sum: { amount: true },
+      this.prisma.student.count({ where: { deletedAt: null } }),
+      this.prisma.teacher.count({ where: { deletedAt: null } }),
+      this.prisma.borrowRequest.count({ where: { status: BorrowRequestStatus.PENDING } }),
+      this.prisma.borrowTransaction.count({
+        where: { renewalRequestStatus: RenewalRequestStatus.PENDING },
       }),
-      this.prisma.loan.count({
-        where: { ...loanWhere, status: { not: LoanStatus.RETURNED } },
+      this.prisma.borrowTransaction.count({
+        where: { status: BorrowTransactionStatus.OVERDUE },
       }),
-      this.prisma.loan.count({
-        where: {
-          ...loanWhere,
-          status: { not: LoanStatus.RETURNED },
-          dueDate: { lt: now },
-        },
+      this.prisma.borrowTransaction.count({
+        where: { status: BorrowTransactionStatus.BORROWED },
       }),
-      this.prisma.reservation.count({
-        where: {
-          status: { in: [ReservationStatus.PENDING, ReservationStatus.NOTIFIED] },
-        },
+      this.prisma.category.findMany({
+        include: { _count: { select: { books: true } } },
+        orderBy: { name: 'asc' },
       }),
-      this.prisma.book.groupBy({
-        by: ['category'],
-        _count: { code: true },
-        orderBy: { _count: { code: 'desc' } },
-      }),
-      this.prisma.loanItem.groupBy({
-        where: Object.keys(loanWhere).length ? { loan: loanWhere } : undefined,
-        by: ['bookCode'],
-        _count: { id: true },
-        orderBy: { _count: { id: 'desc' } },
-        take: 5,
-      }),
-      this.prisma.loan.groupBy({
-        where: loanWhere,
-        by: ['readerId'],
-        _count: { id: true },
-        orderBy: { _count: { id: 'desc' } },
-        take: 5,
-      }),
-      this.prisma.loan.findMany({
-        where: {
-          ...loanWhere,
-          status: { not: LoanStatus.RETURNED },
-          dueDate: { lt: now },
+      this.prisma.borrowTransaction.findMany({
+        where: { status: BorrowTransactionStatus.OVERDUE },
+        include: {
+          borrower: {
+            select: {
+              fullName: true,
+              email: true,
+              studentProfile: {
+                select: {
+                  studentCode: true,
+                  guardianPhone: true,
+                  schoolClass: { select: { name: true, educationLevel: true } },
+                },
+              },
+              teacherProfile: { select: { teacherCode: true, department: true, phone: true } },
+            },
+          },
+          items: {
+            where: { status: { in: ['BORROWED', 'OVERDUE'] } },
+            include: {
+              bookCopy: {
+                select: { copyCode: true, book: { select: { title: true } } },
+              },
+            },
+          },
         },
         orderBy: { dueDate: 'asc' },
-        include: { reader: true, items: true },
-        take: 10,
+        take: 25,
+      }),
+      this.prisma.borrowItem.findMany({
+        select: {
+          bookCopy: {
+            select: {
+              bookId: true,
+              book: { select: { title: true, category: { select: { name: true } } } },
+            },
+          },
+        },
+        take: 500,
+        orderBy: { createdAt: 'desc' },
       }),
     ]);
 
-    const statusCount = (st: BookStatus) =>
-      bookStatusGroups.find((g) => g.status === st)?._count.code ?? 0;
-    const availableBooks = statusCount(BookStatus.AVAILABLE);
-    const borrowedBooks = statusCount(BookStatus.BORROWED);
-    const maintenanceBooks = statusCount(BookStatus.MAINTENANCE);
-    const books = availableBooks + borrowedBooks + maintenanceBooks;
-
-    const unpaidFines =
-      fineStatusGroups.find((g) => g.status === FineStatus.UNPAID)?._sum
-        .amount ?? 0;
-    const paidFines =
-      fineStatusGroups.find((g) => g.status === FineStatus.PAID)?._sum.amount ??
-      0;
-
-    const topBookCodes = topBookItems.map((b) => b.bookCode);
-    const topReaderIds = topReaderLoans.map((r) => r.readerId);
-
-    const [topBookDetails, topReaderDetails] = await Promise.all([
-      topBookCodes.length
-        ? this.prisma.book.findMany({
-            where: { code: { in: topBookCodes } },
-            select: { code: true, title: true, author: true },
-          })
-        : Promise.resolve(
-            [] as Array<{ code: string; title: string; author: string }>,
-          ),
-      topReaderIds.length
-        ? this.prisma.reader.findMany({
-            where: { id: { in: topReaderIds } },
-            select: { id: true, name: true, card: true },
-          })
-        : Promise.resolve(
-            [] as Array<{ id: string; name: string; card: string }>,
-          ),
-    ]);
-
-    const bookMap = new Map(
-      topBookDetails.map((b) => [b.code, b] as const),
-    );
-    const readerMap = new Map(
-      topReaderDetails.map((r) => [r.id, r] as const),
-    );
-
-    return {
-      books,
-      readers,
-      loans,
-      activeLoans,
-      overdueLoans,
-      pendingReservations,
-      fines: unpaidFines + paidFines,
-      unpaidFines,
-      bookStatus: {
-        available: availableBooks,
-        borrowed: borrowedBooks,
-        maintenance: maintenanceBooks,
-      },
-      categories: categoryGroups.map((g) => ({
-        name: g.category,
-        count: g._count.code,
-      })),
-      topBooks: topBookItems.map((item) => {
-        const b = bookMap.get(item.bookCode);
-        return {
-          code: item.bookCode,
-          title: b?.title ?? item.bookCode,
-          author: b?.author ?? '',
-          borrowCount: item._count.id,
-        };
-      }),
-      topReaders: topReaderLoans.map((item) => {
-        const r = readerMap.get(item.readerId);
-        return {
-          id: item.readerId,
-          name: r?.name ?? item.readerId,
-          card: r?.card ?? '',
-          loanCount: item._count.id,
-        };
-      }),
-      overdueList: overdueLoanRows.map((l) => ({
-        id: l.id,
-        readerId: l.readerId,
-        readerName: l.reader?.name ?? '',
-        due: l.dueDate.toISOString().slice(0, 10),
-        overdueDays: Math.max(
-          1,
-          Math.floor((now.getTime() - new Date(l.dueDate).getTime()) / 86400000),
-        ),
-        bookCount: l.items.length,
-      })),
-    };
-  }
-
-  async monthlyLoans() {
-    const now = new Date();
-    const sixMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 5, 1);
-    const months: string[] = [];
-    const values: number[] = [];
-
-    const recentLoans = await this.prisma.loan.findMany({
-      where: { loanDate: { gte: sixMonthsAgo } },
-      select: { loanDate: true },
-    });
-
-    for (let i = 5; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const y = d.getFullYear();
-      const m = d.getMonth();
-      months.push(`T${m + 1}/${String(y).slice(-2)}`);
-
-      const count = recentLoans.filter((loan) => {
-        const ld = new Date(loan.loanDate);
-        return ld.getFullYear() === y && ld.getMonth() === m;
-      }).length;
-
-      values.push(count);
+    const statusCount = new Map<string, number>();
+    let totalCopies = 0;
+    for (const g of copyGroups) {
+      statusCount.set(g.status, g._count._all);
+      totalCopies += g._count._all;
     }
 
-    return { months, values };
+    const topMap = new Map<string, { bookId: string; title: string; category: string; borrowCount: number }>();
+    for (const row of borrowItemsForTop) {
+      const bId = row.bookCopy.bookId;
+      const existing = topMap.get(bId);
+      if (existing) {
+        existing.borrowCount += 1;
+      } else {
+        topMap.set(bId, {
+          bookId: bId,
+          title: row.bookCopy.book.title,
+          category: row.bookCopy.book.category.name,
+          borrowCount: 1,
+        });
+      }
+    }
+    const topBooks = [...topMap.values()]
+      .sort((a, b) => b.borrowCount - a.borrowCount)
+      .slice(0, 6);
+
+    return {
+      kpis: {
+        totalTitles,
+        totalCopies,
+        availableCopies: statusCount.get(BookCopyStatus.AVAILABLE) ?? 0,
+        reservedCopies: statusCount.get(BookCopyStatus.RESERVED) ?? 0,
+        borrowedCopies: statusCount.get(BookCopyStatus.BORROWED) ?? 0,
+        damagedCopies: statusCount.get(BookCopyStatus.DAMAGED) ?? 0,
+        lostCopies: statusCount.get(BookCopyStatus.LOST) ?? 0,
+        activeStudents,
+        activeTeachers,
+        pendingRequests,
+        pendingRenewals,
+        activeBorrowedTransactions,
+        overdueTransactions,
+      },
+      categories: categories.map((c) => ({
+        name: c.name,
+        bookCount: c._count.books,
+      })),
+      topBooks,
+      overdueList: overdueDetails.map((tx) => ({
+        id: tx.id,
+        transactionCode: tx.transactionCode,
+        dueDate: tx.dueDate,
+        borrowerName: tx.borrower.fullName,
+        borrowerClass: tx.borrower.studentProfile?.schoolClass.name ?? null,
+        borrowerGroup: tx.borrower.studentProfile
+          ? tx.borrower.studentProfile.schoolClass.educationLevel
+          : 'TEACHER',
+        contactPhone:
+          tx.borrower.studentProfile?.guardianPhone ??
+          tx.borrower.teacherProfile?.phone ??
+          null,
+        titles: tx.items.map((i) => `${i.bookCopy.book.title} (${i.bookCopy.copyCode})`),
+      })),
+    };
   }
 }

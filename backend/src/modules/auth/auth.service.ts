@@ -3,50 +3,42 @@ import {
   ForbiddenException,
   HttpException,
   HttpStatus,
+  Inject,
   Injectable,
   NotFoundException,
   UnauthorizedException,
 } from '@nestjs/common';
-import { JwtService } from '@nestjs/jwt';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { NotificationType, ReaderStatus } from '@prisma/client';
+import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcryptjs';
-import { PrismaService } from '../../prisma/prisma.service';
+import { NotificationType } from '../../core/domain/enums/library.enums';
+import {
+  IUserRepository,
+  USER_REPOSITORY,
+} from '../../core/domain/ports/repository.ports';
 import {
   AuditEventPayload,
   DomainEvents,
 } from '../../core/events/domain-events';
-import {
-  ReaderTypeMapper,
-  UserRoleMapper,
-} from '../../core/mappers/enum-label.mapper';
 import { NotificationDispatcherService } from '../../core/strategies/notification-channel.strategy';
+import { PrismaService } from '../../prisma/prisma.service';
 import {
   ChangePasswordDto,
   ForgotPasswordDto,
   LoginDto,
-  ReaderLoginDto,
   ResetPasswordDto,
   UpdateProfileDto,
 } from './dto/auth.dto';
-import { AuthenticatedUser } from './decorators/current-user.decorator';
 
 const MAX_FAILED_ATTEMPTS = 5;
-const LOCK_DURATION_MS = 15 * 60 * 1000;
 const OTP_TTL_MS = 10 * 60 * 1000;
 
 @Injectable()
 export class AuthService {
-  private readonly failedAttempts = new Map<
-    string,
-    { count: number; lockedUntil: number | null }
-  >();
-  private readonly otpStore = new Map<
-    string,
-    { otp: string; expiresAt: number }
-  >();
+  private readonly otpStore = new Map<string, { otp: string; expiresAt: number }>();
 
   constructor(
+    @Inject(USER_REPOSITORY) private readonly userRepo: IUserRepository,
     private readonly prisma: PrismaService,
     private readonly jwtService: JwtService,
     private readonly eventEmitter: EventEmitter2,
@@ -54,353 +46,277 @@ export class AuthService {
   ) {}
 
   async login(dto: LoginDto) {
-    const emailKey = dto.email.trim().toLowerCase();
-    const record = this.failedAttempts.get(emailKey);
-    const now = Date.now();
+    const rawIdentifier = (dto.identifier ?? dto.email ?? '').trim();
+    if (!rawIdentifier) {
+      throw new BadRequestException('Vui lòng nhập email hoặc tên đăng nhập.');
+    }
 
-    if (record?.lockedUntil && record.lockedUntil > now) {
-      const minutesLeft = Math.ceil((record.lockedUntil - now) / 60000);
+    const userEntity = await this.userRepo.findByEmailOrUsername(rawIdentifier);
+    if (!userEntity) {
+      throw new UnauthorizedException('Tài khoản hoặc mật khẩu không đúng.');
+    }
+
+    const now = new Date();
+    if (userEntity.lockedUntil && userEntity.lockedUntil > now) {
+      const minutesLeft = Math.ceil(
+        (userEntity.lockedUntil.getTime() - now.getTime()) / 60000,
+      );
       throw new HttpException(
-        `Tài khoản tạm khóa do nhập sai mật khẩu quá ${MAX_FAILED_ATTEMPTS} lần. Vui lòng thử lại sau ${minutesLeft} phút.`,
+        `Tài khoản đang tạm khóa do nhập sai nhiều lần. Vui lòng thử lại sau ${minutesLeft} phút.`,
         HttpStatus.TOO_MANY_REQUESTS,
       );
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email },
-    });
+    // Explicit inactive / admin-locked account check before issuing session (BR-01)
+    userEntity.assertActive(now);
 
-    if (!user || !(await bcrypt.compare(dto.password, user.passwordHash))) {
-      const nextCount = (record?.count ?? 0) + 1;
-      const lockedUntil =
-        nextCount >= MAX_FAILED_ATTEMPTS ? now + LOCK_DURATION_MS : null;
-      this.failedAttempts.set(emailKey, { count: nextCount, lockedUntil });
-
-      if (lockedUntil) {
+    const passwordValid = await bcrypt.compare(
+      dto.password,
+      userEntity.passwordHash,
+    );
+    if (!passwordValid) {
+      userEntity.recordFailedLogin(now, MAX_FAILED_ATTEMPTS, 15);
+      await this.userRepo.saveAuthState(userEntity);
+      if (userEntity.lockedUntil) {
         throw new HttpException(
-          `Nhập sai mật khẩu ${MAX_FAILED_ATTEMPTS} lần liên tiếp. Tài khoản bị tạm khóa 15 phút.`,
+          `Nhập sai mật khẩu ${MAX_FAILED_ATTEMPTS} lần liên tiếp. Tài khoản tạm khóa 15 phút.`,
           HttpStatus.TOO_MANY_REQUESTS,
         );
       }
-
+      const remaining = Math.max(
+        0,
+        MAX_FAILED_ATTEMPTS - userEntity.failedLoginAttempts,
+      );
       throw new UnauthorizedException(
-        `Email hoặc mật khẩu không đúng (còn ${MAX_FAILED_ATTEMPTS - nextCount} lần thử).`,
+        `Tài khoản hoặc mật khẩu không đúng (còn ${remaining} lần thử).`,
       );
     }
 
-    this.failedAttempts.delete(emailKey);
+    userEntity.recordSuccessfulLogin(now);
+    await this.userRepo.saveAuthState(userEntity);
 
-    const role = UserRoleMapper.toLabel(user.role);
-    const accessToken = await this.jwtService.signAsync({
-      sub: user.id,
-      email: user.email,
-      name: user.name,
-      role,
-      roleEnum: user.role,
-    });
+    const profileSummary = await this.loadBorrowerContext(userEntity.id);
+    const roles = userEntity.getRoleCodes();
+    const permissions = userEntity.getPermissionCodes();
+
+    const payload = {
+      sub: userEntity.id,
+      username: userEntity.username,
+      email: userEntity.email,
+      fullName: userEntity.fullName,
+      roles,
+      permissions,
+      ...profileSummary,
+    };
+
+    const accessToken = this.jwtService.sign(payload);
 
     this.eventEmitter.emit(
       DomainEvents.AUDIT_RECORDED,
       new AuditEventPayload(
-        'Đăng nhập',
-        `Tài khoản: ${user.email}`,
-        user.name,
-        user.email,
-        user.id,
+        'AUTH_LOGIN',
+        'User',
+        userEntity.id,
+        userEntity.id,
+        userEntity.email,
+        null,
+        { roles },
       ),
     );
 
     return {
       accessToken,
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role,
-    };
-  }
-
-  /**
-   * RQ-18 / Persona #2 & #3: Reader Self-Service Portal login using Email + Library Card.
-   */
-  async readerLogin(dto: ReaderLoginDto) {
-    const reader = await this.prisma.reader.findFirst({
-      where: {
-        email: { equals: dto.email.trim(), mode: 'insensitive' },
-        card: { equals: dto.card.trim(), mode: 'insensitive' },
+      user: {
+        id: userEntity.id,
+        username: userEntity.username,
+        email: userEntity.email,
+        fullName: userEntity.fullName,
+        avatarUrl: userEntity.avatarUrl ?? null,
+        status: userEntity.status,
+        roles,
+        permissions,
+        ...profileSummary,
       },
-    });
-
-    if (!reader) {
-      throw new UnauthorizedException(
-        'Email hoặc số thẻ thư viện không đúng. Vui lòng kiểm tra lại.',
-      );
-    }
-
-    if (reader.status === ReaderStatus.LOCKED) {
-      throw new ForbiddenException(
-        'Thẻ độc giả của bạn hiện đang bị khóa. Vui lòng liên hệ thủ thư để mở khóa.',
-      );
-    }
-
-    const accessToken = await this.jwtService.signAsync({
-      sub: 0,
-      email: reader.email,
-      name: reader.name,
-      role: 'reader',
-      roleEnum: 'READER',
-      readerId: reader.id,
-      readerCard: reader.card,
-    });
-
-    this.eventEmitter.emit(
-      DomainEvents.AUDIT_RECORDED,
-      new AuditEventPayload(
-        'Độc giả đăng nhập',
-        `Độc giả ${reader.name} (${reader.card}) truy cập Cổng Độc Giả`,
-        reader.name,
-        reader.email,
-      ),
-    );
-
-    return {
-      accessToken,
-      id: 0,
-      readerId: reader.id,
-      readerCard: reader.card,
-      readerType: ReaderTypeMapper.toLabel(reader.type),
-      email: reader.email,
-      name: reader.name,
-      role: 'reader',
     };
   }
 
-  /**
-   * UC-01 AF-1: Forgot Password — generate 6-digit OTP and dispatch via Email strategy.
-   */
-  async forgotPassword(dto: ForgotPasswordDto) {
-    const emailKey = dto.email.trim().toLowerCase();
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.trim() },
-    });
-    if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản với email này.');
-    }
+  private async loadBorrowerContext(userId: string) {
+    const [student, teacher] = await Promise.all([
+      this.prisma.student.findUnique({
+        where: { userId },
+        include: { schoolClass: { include: { academicYear: true } } },
+      }),
+      this.prisma.teacher.findUnique({
+        where: { userId },
+      }),
+    ]);
 
-    const otp = String(Math.floor(100000 + Math.random() * 900000));
-    this.otpStore.set(emailKey, { otp, expiresAt: Date.now() + OTP_TTL_MS });
-    const otpHash = await bcrypt.hash(otp, 8);
-    const challengeToken = await this.jwtService.signAsync(
-      { purpose: 'otp-reset', email: emailKey, otpHash },
-      { expiresIn: '10m' },
-    );
-
-    if (this.notificationDispatcher) {
-      await this.notificationDispatcher.dispatch(['email'], {
-        title: 'Mã OTP khôi phục mật khẩu — LMS Thư Viện',
-        message: `Mã OTP đặt lại mật khẩu của bạn là: ${otp} (hiệu lực 10 phút).`,
-        type: NotificationType.INFO,
-        recipientEmail: user.email,
-      });
-    }
-
-    this.eventEmitter.emit(
-      DomainEvents.AUDIT_RECORDED,
-      new AuditEventPayload(
-        'Yêu cầu khôi phục mật khẩu',
-        `Đã tạo mã OTP cho tài khoản ${user.email}`,
-        user.name,
-        user.email,
-        user.id,
-      ),
-    );
-
-    const smtpConfigured = Boolean(process.env.SMTP_HOST?.trim());
-    return {
-      message: smtpConfigured
-        ? 'Mã OTP 6 số đã được gửi đến email của bạn (hiệu lực 10 phút).'
-        : 'Chưa cấu hình SMTP — hệ thống hiển thị mã OTP trực tiếp để bạn thử nghiệm.',
-      challengeToken,
-      ...(smtpConfigured ? {} : { demoOtp: otp }),
-    };
-  }
-
-  /**
-   * UC-01 AF-1: Reset Password using valid OTP (supports stateless Vercel Serverless challengeToken).
-   */
-  async resetPassword(dto: ResetPasswordDto) {
-    const emailKey = dto.email.trim().toLowerCase();
-
-    if (dto.challengeToken) {
-      let decoded: any;
-      try {
-        decoded = await this.jwtService.verifyAsync(dto.challengeToken);
-      } catch {
-        throw new BadRequestException(
-          'Mã OTP đã hết hạn hoặc phiên xác thực không hợp lệ. Vui lòng yêu cầu mã mới.',
-        );
-      }
-      if (
-        decoded?.purpose !== 'otp-reset' ||
-        decoded?.email !== emailKey ||
-        !(await bcrypt.compare(dto.otp.trim(), decoded.otpHash))
-      ) {
-        throw new BadRequestException('Mã OTP không chính xác.');
-      }
-    } else {
-      const entry = this.otpStore.get(emailKey);
-      if (!entry || entry.otp !== dto.otp.trim()) {
-        throw new BadRequestException('Mã OTP không chính xác.');
-      }
-      if (entry.expiresAt < Date.now()) {
-        this.otpStore.delete(emailKey);
-        throw new BadRequestException(
-          'Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới.',
-        );
-      }
-    }
-
-    const user = await this.prisma.user.findUnique({
-      where: { email: dto.email.trim() },
-    });
-    if (!user) {
-      throw new NotFoundException('Không tìm thấy tài khoản.');
-    }
-
-    const passwordHash = await bcrypt.hash(dto.newPass, 10);
-    await this.prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash },
-    });
-
-    this.otpStore.delete(emailKey);
-    this.failedAttempts.delete(emailKey);
-
-    this.eventEmitter.emit(
-      DomainEvents.AUDIT_RECORDED,
-      new AuditEventPayload(
-        'Đặt lại mật khẩu qua OTP',
-        `Tài khoản ${user.email} đã đặt lại mật khẩu thành công`,
-        user.name,
-        user.email,
-        user.id,
-      ),
-    );
-
-    return { message: 'Đặt lại mật khẩu thành công! Bạn có thể đăng nhập ngay.' };
-  }
-
-  async me(currentUser: AuthenticatedUser) {
-    if (currentUser.role === 'reader' && currentUser.readerId) {
-      const reader = await this.prisma.reader.findUnique({
-        where: { id: currentUser.readerId },
-      });
-      if (!reader) throw new NotFoundException('Không tìm thấy hồ sơ độc giả');
+    if (student && !student.deletedAt) {
       return {
-        id: 0,
-        readerId: reader.id,
-        readerCard: reader.card,
-        readerType: ReaderTypeMapper.toLabel(reader.type),
-        email: reader.email,
-        name: reader.name,
-        role: 'reader',
+        userKind: 'STUDENT' as const,
+        studentCode: student.studentCode,
+        cardNumber: student.libraryCardNumber,
+        cardStatus: student.cardStatus,
+        className: student.schoolClass.name,
+        gradeLevel: student.schoolClass.gradeLevel,
+        educationLevel: student.schoolClass.educationLevel,
+        academicYearName: student.schoolClass.academicYear.name,
+        teacherCode: null,
+        department: null,
       };
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: currentUser.id },
-    });
-    if (!user) throw new NotFoundException('Không tìm thấy tài khoản');
+    if (teacher && !teacher.deletedAt) {
+      return {
+        userKind: 'TEACHER' as const,
+        studentCode: null,
+        cardNumber: teacher.libraryCardNumber,
+        cardStatus: teacher.cardStatus,
+        className: null,
+        gradeLevel: null,
+        educationLevel: null,
+        academicYearName: null,
+        teacherCode: teacher.teacherCode,
+        department: teacher.department,
+      };
+    }
+
     return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: UserRoleMapper.toLabel(user.role),
+      userKind: 'STAFF' as const,
+      studentCode: null,
+      cardNumber: null,
+      cardStatus: null,
+      className: null,
+      gradeLevel: null,
+      educationLevel: null,
+      academicYearName: null,
+      teacherCode: null,
+      department: null,
     };
   }
 
-  async logout(user?: AuthenticatedUser) {
-    this.eventEmitter.emit(
-      DomainEvents.AUDIT_RECORDED,
-      new AuditEventPayload(
-        'Đăng xuất',
-        `Người dùng ${user?.email ?? 'hệ thống'} đăng xuất`,
-        user?.name ?? 'System',
-        user?.email,
-        user?.id || undefined,
-      ),
-    );
-    return { message: 'Đăng xuất thành công' };
+  async getProfile(userId: string) {
+    const userEntity = await this.userRepo.findByIdWithRbac(userId);
+    if (!userEntity) {
+      throw new NotFoundException('Không tìm thấy tài khoản người dùng.');
+    }
+    const borrowerCtx = await this.loadBorrowerContext(userEntity.id);
+    return {
+      id: userEntity.id,
+      username: userEntity.username,
+      email: userEntity.email,
+      fullName: userEntity.fullName,
+      avatarUrl: userEntity.avatarUrl ?? null,
+      status: userEntity.status,
+      roles: userEntity.getRoleCodes(),
+      permissions: userEntity.getPermissionCodes(),
+      ...borrowerCtx,
+    };
   }
 
-  async changePassword(dto: ChangePasswordDto, currentUser: AuthenticatedUser) {
-    if (currentUser.role === 'reader') {
-      throw new ForbiddenException(
-        'Độc giả đăng nhập bằng Email và Số thẻ thư viện, không dùng mật khẩu nhân sự.',
-      );
-    }
-    const user = await this.prisma.user.findUnique({
-      where: { id: currentUser.id },
-    });
+  async updateProfile(userId: string, dto: UpdateProfileDto) {
+    const existing = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!existing) throw new NotFoundException('Không tìm thấy tài khoản.');
 
-    if (!user || !(await bcrypt.compare(dto.current, user.passwordHash))) {
-      throw new BadRequestException('Mật khẩu hiện tại không đúng');
-    }
-
-    const newHash = await bcrypt.hash(dto.newPass, 10);
     await this.prisma.user.update({
-      where: { id: user.id },
-      data: { passwordHash: newHash },
-    });
-
-    this.eventEmitter.emit(
-      DomainEvents.AUDIT_RECORDED,
-      new AuditEventPayload(
-        'Đổi mật khẩu',
-        `Tài khoản ${user.email} đã thay đổi mật khẩu`,
-        user.name,
-        user.email,
-        user.id,
-      ),
-    );
-
-    return { message: 'Đổi mật khẩu thành công' };
-  }
-
-  async updateProfile(dto: UpdateProfileDto, currentUser: AuthenticatedUser) {
-    if (currentUser.role === 'reader') {
-      throw new ForbiddenException(
-        'Vui lòng liên hệ thủ thư để cập nhật thông tin thẻ độc giả.',
-      );
-    }
-    const user = await this.prisma.user.findUnique({
-      where: { id: currentUser.id },
-    });
-    if (!user) throw new NotFoundException('Không tìm thấy người dùng');
-
-    const updated = await this.prisma.user.update({
-      where: { id: user.id },
+      where: { id: userId },
       data: {
-        name: dto.name,
-        role: dto.role ? UserRoleMapper.fromInput(dto.role) : user.role,
+        ...(dto.fullName ? { fullName: dto.fullName.trim() } : {}),
+        ...(dto.avatarUrl !== undefined ? { avatarUrl: dto.avatarUrl } : {}),
       },
     });
 
     this.eventEmitter.emit(
       DomainEvents.AUDIT_RECORDED,
       new AuditEventPayload(
-        'Cập nhật hồ sơ',
-        `Cập nhật tên hiển thị thành: ${updated.name}`,
-        updated.name,
-        updated.email,
-        updated.id,
+        'PROFILE_UPDATE',
+        'User',
+        userId,
+        userId,
+        existing.email,
+        { fullName: existing.fullName },
+        { fullName: dto.fullName ?? existing.fullName },
       ),
     );
 
+    return this.getProfile(userId);
+  }
+
+  async changePassword(userId: string, dto: ChangePasswordDto) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId } });
+    if (!user) throw new NotFoundException('Không tìm thấy tài khoản.');
+
+    const match = await bcrypt.compare(dto.currentPassword, user.passwordHash);
+    if (!match) {
+      throw new ForbiddenException('Mật khẩu hiện tại không chính xác.');
+    }
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.prisma.user.update({
+      where: { id: userId },
+      data: { passwordHash },
+    });
+
+    this.eventEmitter.emit(
+      DomainEvents.AUDIT_RECORDED,
+      new AuditEventPayload('PASSWORD_CHANGE', 'User', userId, userId, user.email),
+    );
+
+    return { ok: true, message: 'Đổi mật khẩu thành công.' };
+  }
+
+  async forgotPassword(dto: ForgotPasswordDto) {
+    const email = dto.email.trim().toLowerCase();
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) {
+      return {
+        ok: true,
+        message: 'Nếu email tồn tại trong hệ thống, mã OTP đặt lại mật khẩu đã được gửi.',
+      };
+    }
+
+    const otp = String(Math.floor(100000 + Math.random() * 900000));
+    this.otpStore.set(email, { otp, expiresAt: Date.now() + OTP_TTL_MS });
+
+    await this.notificationDispatcher?.dispatch(['in_app', 'email'], {
+      userId: user.id,
+      title: 'Mã OTP đặt lại mật khẩu',
+      message: `Mã xác thực OTP của bạn là ${otp} (hiệu lực 10 phút).`,
+      type: NotificationType.INFO,
+      eventType: 'PASSWORD_RESET_OTP',
+      recipientEmail: user.email,
+    });
+
+    const isDev = process.env.NODE_ENV !== 'production';
     return {
-      id: updated.id,
-      email: updated.email,
-      name: updated.name,
-      role: UserRoleMapper.toLabel(updated.role),
+      ok: true,
+      message: 'Mã OTP đặt lại mật khẩu đã được tạo.',
+      ...(isDev ? { devOtpPreview: otp } : {}),
     };
+  }
+
+  async resetPassword(dto: ResetPasswordDto) {
+    const email = dto.email.trim().toLowerCase();
+    const entry = this.otpStore.get(email);
+    if (!entry || entry.expiresAt < Date.now() || entry.otp !== dto.otp.trim()) {
+      throw new BadRequestException('Mã OTP không hợp lệ hoặc đã hết hạn.');
+    }
+
+    const user = await this.prisma.user.findUnique({ where: { email } });
+    if (!user) throw new NotFoundException('Tài khoản không tồn tại.');
+
+    const passwordHash = await bcrypt.hash(dto.newPassword, 10);
+    await this.prisma.user.update({
+      where: { id: user.id },
+      data: { passwordHash, failedLoginAttempts: 0, lockedUntil: null },
+    });
+    this.otpStore.delete(email);
+
+    this.eventEmitter.emit(
+      DomainEvents.AUDIT_RECORDED,
+      new AuditEventPayload('PASSWORD_RESET', 'User', user.id, user.id, user.email),
+    );
+
+    return { ok: true, message: 'Đặt lại mật khẩu thành công.' };
   }
 }

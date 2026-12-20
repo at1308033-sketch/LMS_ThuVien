@@ -1,30 +1,22 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { UserRole } from '@prisma/client';
-import { ReportsService } from './reports.service';
+import { Controller, Get, UseGuards } from '@nestjs/common';
+import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
+import { Permissions } from '../../core/domain/enums/library.enums';
+import { PermissionsRequired } from '../auth/decorators/roles.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
-import { Roles } from '../auth/decorators/roles.decorator';
+import { ReportsService } from './reports.service';
 
-@ApiTags('Reports')
+@ApiTags('Dashboard & Reports')
 @ApiBearerAuth()
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles(UserRole.ADMIN, UserRole.LIBRARIAN)
+@PermissionsRequired(Permissions.REPORT_READ)
 @Controller('reports')
 export class ReportsController {
-  constructor(private readonly reportsService: ReportsService) {}
+  constructor(private readonly service: ReportsService) {}
 
-  @Get('summary')
-  summary(
-    @Query('from') from?: string,
-    @Query('to') to?: string,
-    @Query('category') category?: string,
-  ) {
-    return this.reportsService.summary({ from, to, category });
-  }
-
-  @Get('monthly-loans')
-  monthlyLoans() {
-    return this.reportsService.monthlyLoans();
+  @Get('overview')
+  @ApiOperation({ summary: 'Báo cáo tổng quan kho sách, lưu thông, top sách & quá hạn' })
+  getOverview() {
+    return this.service.getOverview();
   }
 }

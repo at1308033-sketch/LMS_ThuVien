@@ -1,27 +1,24 @@
 import { Injectable, UnauthorizedException } from '@nestjs/common';
 import { PassportStrategy } from '@nestjs/passport';
-import { UserRole } from '@prisma/client';
 import { ExtractJwt, Strategy } from 'passport-jwt';
-import { PrismaService } from '../../../prisma/prisma.service';
-import { UserRoleMapper } from '../../../core/mappers/enum-label.mapper';
+import { AuthenticatedUser } from '../decorators/current-user.decorator';
 
 export interface JwtPayload {
-  sub: number;
+  sub: string;
+  username: string;
   email: string;
-  name?: string;
-  role: string;
-  roleEnum?: UserRole | 'READER';
-  readerId?: string;
-  readerCard?: string;
+  fullName: string;
+  roles: string[];
+  permissions: string[];
+  educationLevel?: 'PRIMARY' | 'SECONDARY' | null;
+  className?: string | null;
+  gradeLevel?: number | null;
+  cardNumber?: string | null;
 }
 
-/**
- * Stateless JWT validation (0 DB roundtrips per request) supporting both Staff (ADMIN/LIBRARIAN)
- * and Reader Self-Service Portal (READER) sessions.
- */
 @Injectable()
 export class JwtStrategy extends PassportStrategy(Strategy) {
-  constructor(private readonly prisma: PrismaService) {
+  constructor() {
     super({
       jwtFromRequest: ExtractJwt.fromAuthHeaderAsBearerToken(),
       ignoreExpiration: false,
@@ -31,41 +28,21 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
     });
   }
 
-  async validate(payload: JwtPayload) {
-    if (payload.role === 'reader' && payload.readerId) {
-      return {
-        id: 0,
-        email: payload.email,
-        name: payload.name || payload.email,
-        role: 'reader',
-        roleEnum: 'READER',
-        readerId: payload.readerId,
-        readerCard: payload.readerCard,
-      };
-    }
-
-    if (payload.sub && payload.email && payload.name && payload.roleEnum) {
-      return {
-        id: payload.sub,
-        email: payload.email,
-        name: payload.name,
-        role: payload.role,
-        roleEnum: payload.roleEnum,
-      };
-    }
-
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-    });
-    if (!user) {
-      throw new UnauthorizedException('Phiên đăng nhập không hợp lệ');
+  validate(payload: JwtPayload): AuthenticatedUser {
+    if (!payload?.sub || !payload?.email) {
+      throw new UnauthorizedException('Phiên đăng nhập không hợp lệ.');
     }
     return {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: UserRoleMapper.toLabel(user.role),
-      roleEnum: user.role,
+      id: payload.sub,
+      username: payload.username,
+      email: payload.email,
+      fullName: payload.fullName,
+      roles: payload.roles ?? [],
+      permissions: payload.permissions ?? [],
+      educationLevel: payload.educationLevel ?? null,
+      className: payload.className ?? null,
+      gradeLevel: payload.gradeLevel ?? null,
+      cardNumber: payload.cardNumber ?? null,
     };
   }
 }

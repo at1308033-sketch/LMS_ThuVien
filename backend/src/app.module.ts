@@ -1,21 +1,18 @@
 import { Controller, Get, Module } from '@nestjs/common';
 import { ConfigModule } from '@nestjs/config';
 import { EventEmitterModule } from '@nestjs/event-emitter';
-import { PrismaModule } from './prisma/prisma.module';
 import { CoreModule } from './core/core.module';
+import { AcademicModule } from './modules/academic/academic.module';
+import { AuditModule } from './modules/audit/audit.module';
 import { AuthModule } from './modules/auth/auth.module';
-import { BooksModule } from './modules/books/books.module';
-import { ReadersModule } from './modules/readers/readers.module';
-import { LoansModule } from './modules/loans/loans.module';
-import { FinesModule } from './modules/fines/fines.module';
-import { ReservationsModule } from './modules/reservations/reservations.module';
-import { SuppliersModule } from './modules/suppliers/suppliers.module';
+import { BorrowingModule } from './modules/borrowing/borrowing.module';
+import { CatalogModule } from './modules/catalog/catalog.module';
+import { InventoryModule } from './modules/inventory/inventory.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
-import { AuditLogsModule } from './modules/audit-logs/audit-logs.module';
+import { PolicyModule } from './modules/policy/policy.module';
 import { ReportsModule } from './modules/reports/reports.module';
-import { UsersModule } from './modules/users/users.module';
-import { PortalModule } from './modules/portal/portal.module';
-import { SystemBackupModule } from './modules/system/system-backup.module';
+import { UsersRbacModule } from './modules/users-rbac/users-rbac.module';
+import { PrismaModule } from './prisma/prisma.module';
 
 @Controller()
 class RootController {
@@ -23,7 +20,7 @@ class RootController {
   root() {
     return {
       ok: true,
-      app: 'LMS ThuVien API (NestJS + Prisma + NeonDB)',
+      app: 'School Library Management System API (Tiểu học & THCS)',
       health: '/api/health',
       docs: '/api/docs',
     };
@@ -36,7 +33,7 @@ class HealthController {
   check() {
     return {
       ok: true,
-      app: 'LMS ThuVien API (NestJS + Prisma + NeonDB)',
+      app: 'School Library Management System API (Tiểu học & THCS)',
       timestamp: new Date().toISOString(),
     };
   }
@@ -49,18 +46,15 @@ class HealthController {
     PrismaModule,
     CoreModule,
     AuthModule,
-    BooksModule,
-    ReadersModule,
-    LoansModule,
-    FinesModule,
-    ReservationsModule,
-    SuppliersModule,
+    UsersRbacModule,
+    AcademicModule,
+    PolicyModule,
+    CatalogModule,
+    InventoryModule,
+    BorrowingModule,
     NotificationsModule,
-    AuditLogsModule,
     ReportsModule,
-    UsersModule,
-    PortalModule,
-    SystemBackupModule,
+    AuditModule,
   ],
   controllers: [RootController, HealthController],
 })

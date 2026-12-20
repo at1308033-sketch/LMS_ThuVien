@@ -1,84 +1,72 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsEmail, IsOptional, IsString, MinLength } from 'class-validator';
+import {
+  IsEmail,
+  IsOptional,
+  IsString,
+  MinLength,
+  ValidateIf,
+} from 'class-validator';
 
 export class LoginDto {
-  @ApiProperty({ example: 'admin@library.vn' })
-  @IsEmail({}, { message: 'Email không hợp lệ' })
-  email: string;
-
-  @ApiProperty({ example: 'admin123' })
+  @ApiPropertyOptional({ example: 'student.primary@schoollib.vn' })
+  @ValidateIf((o) => !o.email)
   @IsString()
-  @MinLength(1, { message: 'Mật khẩu không được để trống' })
-  password: string;
-}
+  identifier?: string;
 
-export class ReaderLoginDto {
-  @ApiProperty({ example: 'bac@gmail.com' })
-  @IsEmail({}, { message: 'Email độc giả không hợp lệ' })
-  email: string;
-
-  @ApiProperty({ example: 'LIB-2026-346' })
+  @ApiPropertyOptional({ example: 'admin@schoollib.vn' })
+  @ValidateIf((o) => !o.identifier)
   @IsString()
-  @MinLength(3, { message: 'Số thẻ thư viện không hợp lệ' })
-  card: string;
-}
-
-export class ForgotPasswordDto {
-  @ApiProperty({ example: 'admin@library.vn' })
-  @IsEmail({}, { message: 'Email không hợp lệ' })
-  email: string;
-}
-
-export class ResetPasswordDto {
-  @ApiProperty({ example: 'admin@library.vn' })
-  @IsEmail({}, { message: 'Email không hợp lệ' })
-  email: string;
+  email?: string;
 
   @ApiProperty({ example: '123456' })
   @IsString()
-  @MinLength(6, { message: 'Mã OTP gồm 6 chữ số' })
-  otp: string;
-
-  @ApiProperty({ example: 'newpass123' })
-  @IsString()
-  @MinLength(6, { message: 'Mật khẩu mới tối thiểu 6 ký tự' })
-  newPass: string;
-
-  @ApiPropertyOptional({ description: 'Signed stateless OTP challenge token' })
-  @IsOptional()
-  @IsString()
-  challengeToken?: string;
-}
-
-export class ChangePasswordDto {
-  @ApiPropertyOptional({ example: 'admin@library.vn' })
-  @IsOptional()
-  @IsEmail()
-  email?: string;
-
-  @ApiProperty()
-  @IsString()
-  current: string;
-
-  @ApiProperty()
-  @IsString()
-  @MinLength(6, { message: 'Mật khẩu mới tối thiểu 6 ký tự' })
-  newPass: string;
+  @MinLength(1)
+  password!: string;
 }
 
 export class UpdateProfileDto {
-  @ApiPropertyOptional({ example: 'admin@library.vn' })
+  @ApiPropertyOptional({ example: 'Nguyễn Văn A' })
   @IsOptional()
-  @IsEmail()
-  email?: string;
-
-  @ApiProperty({ example: 'Quản trị viên' })
   @IsString()
   @MinLength(2)
-  name: string;
+  fullName?: string;
 
-  @ApiPropertyOptional({ example: 'admin' })
+  @ApiPropertyOptional({ example: '/covers/avatar.webp' })
   @IsOptional()
   @IsString()
-  role?: string;
+  avatarUrl?: string;
+}
+
+export class ChangePasswordDto {
+  @ApiProperty()
+  @IsString()
+  @MinLength(1)
+  currentPassword!: string;
+
+  @ApiProperty()
+  @IsString()
+  @MinLength(6)
+  newPassword!: string;
+}
+
+export class ForgotPasswordDto {
+  @ApiProperty({ example: 'librarian@schoollib.vn' })
+  @IsEmail()
+  email!: string;
+}
+
+export class ResetPasswordDto {
+  @ApiProperty({ example: 'librarian@schoollib.vn' })
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({ example: '123456' })
+  @IsString()
+  @MinLength(6)
+  otp!: string;
+
+  @ApiProperty({ example: 'newpassword123' })
+  @IsString()
+  @MinLength(6)
+  newPassword!: string;
 }
