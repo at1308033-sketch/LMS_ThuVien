@@ -48,15 +48,15 @@ export class CreateSchoolClassDto {
   @IsUUID()
   academicYearId!: string;
 
-  @ApiProperty({ example: '4A' })
+  @ApiProperty({ example: '10A1' })
   @IsString()
   @MinLength(2)
   name!: string;
 
-  @ApiProperty({ minimum: 1, maximum: 9, example: 4 })
+  @ApiProperty({ minimum: 10, maximum: 12, example: 10 })
   @IsInt()
-  @Min(1)
-  @Max(9)
+  @Min(10)
+  @Max(12)
   gradeLevel!: number;
 
   @ApiPropertyOptional()
@@ -71,7 +71,7 @@ export class CreateStudentDto {
   @MinLength(2)
   fullName!: string;
 
-  @ApiProperty({ example: 'quan.4a@schoollib.vn' })
+  @ApiProperty({ example: 'quan.10a1@schoollib.vn' })
   @IsEmail()
   email!: string;
 
@@ -156,11 +156,11 @@ export class BulkStudentItemDto {
   @MinLength(2)
   fullName!: string;
 
-  @ApiProperty({ example: 'ngochan.4a@schoollib.vn' })
+  @ApiProperty({ example: 'ngochan.10a1@schoollib.vn' })
   @IsEmail()
   email!: string;
 
-  @ApiPropertyOptional({ example: 'HS-4A-001' })
+  @ApiPropertyOptional({ example: 'HS-10A1-001' })
   @IsOptional()
   @IsString()
   studentCode?: string;

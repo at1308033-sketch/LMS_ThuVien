@@ -58,7 +58,7 @@ export class ReportsService {
                 select: {
                   studentCode: true,
                   guardianPhone: true,
-                  schoolClass: { select: { name: true, educationLevel: true } },
+                  schoolClass: { select: { name: true, gradeLevel: true } },
                 },
               },
               teacherProfile: { select: { teacherCode: true, department: true, phone: true } },
@@ -143,9 +143,7 @@ export class ReportsService {
         dueDate: tx.dueDate,
         borrowerName: tx.borrower.fullName,
         borrowerClass: tx.borrower.studentProfile?.schoolClass.name ?? null,
-        borrowerGroup: tx.borrower.studentProfile
-          ? tx.borrower.studentProfile.schoolClass.educationLevel
-          : 'TEACHER',
+        borrowerGroup: tx.borrower.studentProfile ? 'STUDENT' : 'TEACHER',
         contactPhone:
           tx.borrower.studentProfile?.guardianPhone ??
           tx.borrower.teacherProfile?.phone ??

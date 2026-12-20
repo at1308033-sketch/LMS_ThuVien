@@ -10,7 +10,6 @@ export interface JwtPayload {
   fullName: string;
   roles: string[];
   permissions: string[];
-  educationLevel?: 'PRIMARY' | 'SECONDARY' | null;
   className?: string | null;
   gradeLevel?: number | null;
   cardNumber?: string | null;
@@ -39,7 +38,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       fullName: payload.fullName,
       roles: payload.roles ?? [],
       permissions: payload.permissions ?? [],
-      educationLevel: payload.educationLevel ?? null,
       className: payload.className ?? null,
       gradeLevel: payload.gradeLevel ?? null,
       cardNumber: payload.cardNumber ?? null,

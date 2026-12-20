@@ -55,7 +55,7 @@ describe('AcademicService (School Years, Classes & Bulk Import)', () => {
     ).rejects.toThrow(BadRequestException);
   });
 
-  it('derives PRIMARY for grade 1-5 and rejects invalid grade levels', async () => {
+  it('accepts THPT grades 10-12 and rejects out-of-range grades', async () => {
     prismaMock.academicYear.findUnique.mockResolvedValue({ id: 'ay-1' });
     prismaMock.schoolClass.create.mockImplementation(async ({ data }: any) => ({
       id: 'cls-1',
@@ -63,14 +63,21 @@ describe('AcademicService (School Years, Classes & Bulk Import)', () => {
     }));
 
     const cls = await service.createClass(
-      { academicYearId: 'ay-1', name: '4B', gradeLevel: 4 },
+      { academicYearId: 'ay-1', name: '10A1', gradeLevel: 10 },
       actor,
     );
-    expect(cls.educationLevel).toBe('PRIMARY');
+    expect(cls.gradeLevel).toBe(10);
 
     await expect(
       service.createClass(
-        { academicYearId: 'ay-1', name: '10A', gradeLevel: 10 },
+        { academicYearId: 'ay-1', name: '9A', gradeLevel: 9 },
+        actor,
+      ),
+    ).rejects.toThrow(DomainValidationException);
+
+    await expect(
+      service.createClass(
+        { academicYearId: 'ay-1', name: '13A', gradeLevel: 13 },
         actor,
       ),
     ).rejects.toThrow(DomainValidationException);
@@ -78,8 +85,8 @@ describe('AcademicService (School Years, Classes & Bulk Import)', () => {
 
   it('skips duplicate emails and imports valid students cleanly in bulkImportStudents', async () => {
     prismaMock.schoolClass.findUnique.mockResolvedValue({
-      id: 'cls-4a',
-      name: '4A',
+      id: 'cls-10a1',
+      name: '10A1',
       deletedAt: null,
       academicYear: { name: '2025-2026' },
     });
@@ -90,15 +97,15 @@ describe('AcademicService (School Years, Classes & Bulk Import)', () => {
     prismaMock.user.create.mockResolvedValue({ id: 'u-new' });
     prismaMock.student.create.mockResolvedValue({
       id: 'st-new',
-      studentCode: 'HS-4A-002',
+      studentCode: 'HS-10A1-002',
     });
 
     const result = await service.bulkImportStudents(
       {
-        schoolClassId: 'cls-4a',
+        schoolClassId: 'cls-10a1',
         students: [
           { fullName: 'Trùng Email', email: 'dup@schoollib.vn' },
-          { fullName: 'Học Sinh Mới', email: 'new@schoollib.vn', studentCode: 'HS-4A-002' },
+          { fullName: 'Học Sinh Mới', email: 'new@schoollib.vn', studentCode: 'HS-10A1-002' },
         ],
       },
       actor,

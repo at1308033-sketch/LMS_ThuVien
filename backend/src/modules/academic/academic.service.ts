@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { EventEmitter2 } from '@nestjs/event-emitter';
-import { EducationLevel, ReaderCardStatus, UserStatus } from '@prisma/client';
+import { ReaderCardStatus, UserStatus } from '@prisma/client';
 import * as bcrypt from 'bcryptjs';
 import { SchoolClassEntity } from '../../core/domain/entities/academic.entity';
 import {
@@ -99,12 +99,11 @@ export class AcademicService {
     return updated;
   }
 
-  async listClasses(academicYearId?: string, educationLevel?: EducationLevel) {
+  async listClasses(academicYearId?: string) {
     return this.prisma.schoolClass.findMany({
       where: {
         deletedAt: null,
         ...(academicYearId ? { academicYearId } : {}),
-        ...(educationLevel ? { educationLevel } : {}),
       },
       include: {
         academicYear: true,
@@ -116,7 +115,7 @@ export class AcademicService {
   }
 
   async createClass(dto: CreateSchoolClassDto, actor: AuthenticatedUser) {
-    const derivedStage = SchoolClassEntity.deriveEducationStage(dto.gradeLevel);
+    SchoolClassEntity.assertValidHighSchoolGrade(dto.gradeLevel);
     const year = await this.prisma.academicYear.findUnique({
       where: { id: dto.academicYearId },
     });
@@ -127,7 +126,6 @@ export class AcademicService {
         academicYearId: dto.academicYearId,
         name: dto.name.trim(),
         gradeLevel: dto.gradeLevel,
-        educationLevel: derivedStage as EducationLevel,
         homeroomTeacherId: dto.homeroomTeacherId ?? null,
       },
       include: { academicYear: true },
@@ -143,13 +141,12 @@ export class AcademicService {
     return created;
   }
 
-  async listStudents(query?: string, schoolClassId?: string, educationLevel?: EducationLevel) {
+  async listStudents(query?: string, schoolClassId?: string) {
     const clean = query?.trim();
     return this.prisma.student.findMany({
       where: {
         deletedAt: null,
         ...(schoolClassId ? { schoolClassId } : {}),
-        ...(educationLevel ? { schoolClass: { educationLevel } } : {}),
         ...(clean
           ? {
               OR: [

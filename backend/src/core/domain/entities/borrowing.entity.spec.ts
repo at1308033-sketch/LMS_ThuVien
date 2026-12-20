@@ -20,7 +20,7 @@ import { LibraryPolicyEntity } from './library-policy.entity';
 describe('Borrowing Domain Entities (BorrowRequest & BorrowTransaction)', () => {
   const policy = new LibraryPolicyEntity({
     id: 'pol-1',
-    targetGroup: BorrowerPolicyGroup.SECONDARY_STUDENT,
+    targetGroup: BorrowerPolicyGroup.STUDENT,
     maxConcurrentBooks: 4,
     defaultLoanDays: 14,
     maxRenewals: 1,

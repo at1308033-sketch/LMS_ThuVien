@@ -4,14 +4,8 @@ export enum AccountStatus {
   INACTIVE = 'INACTIVE',
 }
 
-export enum EducationStage {
-  PRIMARY = 'PRIMARY',
-  SECONDARY = 'SECONDARY',
-}
-
 export enum BorrowerPolicyGroup {
-  PRIMARY_STUDENT = 'PRIMARY_STUDENT',
-  SECONDARY_STUDENT = 'SECONDARY_STUDENT',
+  STUDENT = 'STUDENT',
   TEACHER = 'TEACHER',
 }
 

@@ -34,13 +34,7 @@ export const RENEWAL_STATUS_LABELS: Record<string, string> = {
   REJECTED: 'Từ chối gia hạn',
 };
 
-export const EDUCATION_LEVEL_LABELS: Record<string, string> = {
-  PRIMARY: 'Tiểu học (Khối 1-5)',
-  SECONDARY: 'THCS (Khối 6-9)',
-};
-
 export const POLICY_GROUP_LABELS: Record<string, string> = {
-  PRIMARY_STUDENT: 'Học sinh Tiểu học',
-  SECONDARY_STUDENT: 'Học sinh THCS',
-  TEACHER: 'Giáo viên',
+  STUDENT: 'Học sinh THPT (Khối 10-12)',
+  TEACHER: 'Giáo viên THPT',
 };

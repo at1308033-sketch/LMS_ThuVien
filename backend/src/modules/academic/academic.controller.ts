@@ -9,7 +9,6 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiBearerAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { EducationLevel } from '@prisma/client';
 import { Permissions } from '../../core/domain/enums/library.enums';
 import {
   AuthenticatedUser,
@@ -62,17 +61,14 @@ export class AcademicController {
 
   @Get('classes')
   @PermissionsRequired(Permissions.ACADEMIC_READ)
-  @ApiOperation({ summary: 'Danh sách lớp học theo năm học / cấp học' })
-  listClasses(
-    @Query('academicYearId') academicYearId?: string,
-    @Query('educationLevel') educationLevel?: EducationLevel,
-  ) {
-    return this.service.listClasses(academicYearId, educationLevel);
+  @ApiOperation({ summary: 'Danh sách lớp học THPT theo năm học / khối lớp' })
+  listClasses(@Query('academicYearId') academicYearId?: string) {
+    return this.service.listClasses(academicYearId);
   }
 
   @Post('classes')
   @PermissionsRequired(Permissions.ACADEMIC_MANAGE)
-  @ApiOperation({ summary: 'Tạo lớp học mới (khối 1-5 Tiểu học / khối 6-9 THCS)' })
+  @ApiOperation({ summary: 'Tạo lớp học mới (Khối 10, 11, 12 THPT)' })
   createClass(
     @Body() dto: CreateSchoolClassDto,
     @CurrentUser() actor: AuthenticatedUser,
@@ -82,13 +78,12 @@ export class AcademicController {
 
   @Get('students')
   @PermissionsRequired(Permissions.ACADEMIC_READ)
-  @ApiOperation({ summary: 'Danh sách học sinh và thẻ thư viện' })
+  @ApiOperation({ summary: 'Danh sách học sinh THPT và thẻ thư viện' })
   listStudents(
     @Query('q') q?: string,
     @Query('schoolClassId') schoolClassId?: string,
-    @Query('educationLevel') educationLevel?: EducationLevel,
   ) {
-    return this.service.listStudents(q, schoolClassId, educationLevel);
+    return this.service.listStudents(q, schoolClassId);
   }
 
   @Post('students')

@@ -1,7 +1,6 @@
 import {
   AccountStatus,
   BorrowerPolicyGroup,
-  EducationStage,
   ReaderCardStatus,
 } from '../enums/library.enums';
 import {
@@ -66,31 +65,29 @@ export interface SchoolClassProps {
   academicYearId: string;
   name: string;
   gradeLevel: number;
-  educationStage: EducationStage;
   academicYearActive: boolean;
   deletedAt?: Date | null;
 }
 
 export class SchoolClassEntity {
   constructor(private readonly props: SchoolClassProps) {
-    SchoolClassEntity.deriveEducationStage(props.gradeLevel);
+    SchoolClassEntity.assertValidHighSchoolGrade(props.gradeLevel);
   }
 
-  static deriveEducationStage(gradeLevel: number): EducationStage {
-    if (!Number.isInteger(gradeLevel) || gradeLevel < 1 || gradeLevel > 9) {
+  static assertValidHighSchoolGrade(gradeLevel: number): void {
+    if (!Number.isInteger(gradeLevel) || gradeLevel < 10 || gradeLevel > 12) {
       throw new DomainValidationException(
         'INVALID_GRADE_LEVEL',
-        'Khối lớp phải nằm trong khoảng từ 1 đến 9 (Tiểu học 1-5, THCS 6-9).',
+        'Khối lớp THPT phải nằm trong khoảng từ Khối 10 đến Khối 12.',
       );
     }
-    return gradeLevel <= 5 ? EducationStage.PRIMARY : EducationStage.SECONDARY;
   }
 
   get id(): string {
     return this.props.id;
   }
-  get educationStage(): EducationStage {
-    return SchoolClassEntity.deriveEducationStage(this.props.gradeLevel);
+  get gradeLevel(): number {
+    return this.props.gradeLevel;
   }
 
   isActiveClass(): boolean {
@@ -114,10 +111,8 @@ export interface StudentProps {
 }
 
 export class StudentEntity implements IBorrowerProfile {
-  private readonly stage: EducationStage;
-
   constructor(private readonly props: StudentProps) {
-    this.stage = SchoolClassEntity.deriveEducationStage(props.gradeLevel);
+    SchoolClassEntity.assertValidHighSchoolGrade(props.gradeLevel);
   }
 
   getUserId(): string {
@@ -126,10 +121,6 @@ export class StudentEntity implements IBorrowerProfile {
 
   getFullName(): string {
     return this.props.fullName;
-  }
-
-  getEducationStage(): EducationStage {
-    return this.stage;
   }
 
   getGradeLevel(): number {
@@ -141,9 +132,7 @@ export class StudentEntity implements IBorrowerProfile {
   }
 
   getPolicyGroup(): BorrowerPolicyGroup {
-    return this.stage === EducationStage.PRIMARY
-      ? BorrowerPolicyGroup.PRIMARY_STUDENT
-      : BorrowerPolicyGroup.SECONDARY_STUDENT;
+    return BorrowerPolicyGroup.STUDENT;
   }
 
   canBorrow(): boolean {

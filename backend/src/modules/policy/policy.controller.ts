@@ -29,7 +29,7 @@ export class PolicyController {
 
   @Get()
   @PermissionsRequired(Permissions.POLICY_READ)
-  @ApiOperation({ summary: 'Danh sách cấu hình chính sách mượn theo cấp (Tiểu học / THCS / Giáo viên)' })
+  @ApiOperation({ summary: 'Danh sách cấu hình chính sách mượn cho Học sinh THPT và Giáo viên' })
   findAll() {
     return this.policyService.findAll();
   }

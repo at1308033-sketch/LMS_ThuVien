@@ -37,28 +37,28 @@ describe('BorrowingService (OOAD Use Cases & Business Rules)', () => {
     permissions: ['borrow-request:review', 'circulation:checkout', 'circulation:return'],
   };
 
-  const primaryStudent = new StudentEntity({
+  const highSchoolStudent = new StudentEntity({
     id: 'st-1',
     userId: 'u-st-1',
-    fullName: 'Bé Huy',
+    fullName: 'Nguyễn Minh An',
     accountStatus: AccountStatus.ACTIVE,
-    schoolClassId: 'cls-3a',
-    className: '3A',
-    gradeLevel: 3,
+    schoolClassId: 'cls-10a1',
+    className: '10A1',
+    gradeLevel: 10,
     academicYearActive: true,
-    studentCode: 'HS-001',
+    studentCode: 'HS-10A1-01',
     cardNumber: new LibraryCardNumber('LIB-HS-2026-0001'),
     cardStatus: ReaderCardStatus.ACTIVE,
   });
 
-  const primaryPolicy = new LibraryPolicyEntity({
-    id: 'pol-primary',
-    targetGroup: BorrowerPolicyGroup.PRIMARY_STUDENT,
-    maxConcurrentBooks: 2,
-    defaultLoanDays: 7,
+  const studentPolicy = new LibraryPolicyEntity({
+    id: 'pol-student',
+    targetGroup: BorrowerPolicyGroup.STUDENT,
+    maxConcurrentBooks: 4,
+    defaultLoanDays: 14,
     maxRenewals: 1,
     renewalDays: 7,
-    reservationHoldDays: 2,
+    reservationHoldDays: 3,
     allowOverdueRenewal: false,
     damageCompensationRate: 1.0,
     isActive: true,
@@ -69,11 +69,11 @@ describe('BorrowingService (OOAD Use Cases & Business Rules)', () => {
       runInTransaction: jest.fn((work: any) => work('tx-ctx')),
     };
     const academicRepo = {
-      findBorrowerProfileByUserId: jest.fn().mockResolvedValue(primaryStudent),
+      findBorrowerProfileByUserId: jest.fn().mockResolvedValue(highSchoolStudent),
       findActiveAcademicYear: jest.fn(),
     };
     const policyRepo = {
-      findByTargetGroup: jest.fn().mockResolvedValue(primaryPolicy),
+      findByTargetGroup: jest.fn().mockResolvedValue(studentPolicy),
       save: jest.fn(),
     };
     const copyRepo = {
@@ -168,7 +168,7 @@ describe('BorrowingService (OOAD Use Cases & Business Rules)', () => {
       transactionCode: 'BT-2026-0001',
       borrowerUserId: 'u-st-1',
       librarianUserId: 'lib-1',
-      policyId: 'pol-primary',
+      policyId: 'pol-student',
       borrowDate: new Date('2026-10-01T00:00:00Z'),
       dueDate: new Date('2026-10-08T00:00:00Z'),
       renewCount: 0,

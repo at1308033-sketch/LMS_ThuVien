@@ -19,7 +19,7 @@ export interface IViolationPolicyStrategy {
 }
 
 /**
- * School library policy (Tiểu học & THCS):
+ * High School library policy (THPT Khối 10-12):
  * - Overdue: no daily cash fine; blocks new borrowing/requests until overdue books are returned.
  * - Damaged / Lost: records violation incident + configurable compensation based on book price & policy rate.
  */

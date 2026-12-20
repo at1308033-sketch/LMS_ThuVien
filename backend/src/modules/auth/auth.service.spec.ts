@@ -74,13 +74,13 @@ describe('AuthService (School LMS)', () => {
     expect(userRepo.saveAuthState).toHaveBeenCalledWith(activeUser);
   });
 
-  it('logs in active student and includes gradeLevel/educationLevel context', async () => {
+  it('logs in active THPT student and includes gradeLevel and className context', async () => {
     const hash = await bcrypt.hash('123456', 4);
     const activeStudent = new UserEntity({
       id: 'u-3',
-      username: 'hs_th',
-      email: 'hs_th@schoollib.vn',
-      fullName: 'Bé Huy',
+      username: 'hs_10a1',
+      email: 'student.10a1@schoollib.vn',
+      fullName: 'Nguyễn Minh An',
       passwordHash: hash,
       status: AccountStatus.ACTIVE,
       failedLoginAttempts: 1,
@@ -95,21 +95,21 @@ describe('AuthService (School LMS)', () => {
     });
     userRepo.findByEmailOrUsername.mockResolvedValue(activeStudent);
     prismaMock.student.findUnique.mockResolvedValue({
-      studentCode: 'HS-001',
+      studentCode: 'HS-10A1-01',
       libraryCardNumber: 'LIB-HS-2026-0001',
       cardStatus: 'ACTIVE',
       deletedAt: null,
       schoolClass: {
-        name: '3A',
-        gradeLevel: 3,
-        educationLevel: 'PRIMARY',
+        name: '10A1',
+        gradeLevel: 10,
         academicYear: { name: '2025-2026' },
       },
     });
 
-    const res = await service.login({ identifier: 'hs_th', password: '123456' });
+    const res = await service.login({ identifier: 'hs_10a1', password: '123456' });
     expect(res.accessToken).toBe('signed-jwt-token');
-    expect(res.user.educationLevel).toBe('PRIMARY');
+    expect(res.user.className).toBe('10A1');
+    expect(res.user.gradeLevel).toBe(10);
     expect(res.user.roles).toEqual(['STUDENT']);
     expect(activeStudent.failedLoginAttempts).toBe(0);
   });

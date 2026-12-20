@@ -20,7 +20,7 @@ class RootController {
   root() {
     return {
       ok: true,
-      app: 'School Library Management System API (Tiểu học & THCS)',
+      app: 'High School Library Management System API (THPT)',
       health: '/api/health',
       docs: '/api/docs',
     };
@@ -33,7 +33,7 @@ class HealthController {
   check() {
     return {
       ok: true,
-      app: 'School Library Management System API (Tiểu học & THCS)',
+      app: 'High School Library Management System API (THPT)',
       timestamp: new Date().toISOString(),
     };
   }

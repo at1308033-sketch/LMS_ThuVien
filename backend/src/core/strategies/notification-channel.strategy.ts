@@ -87,7 +87,7 @@ export class EmailNotificationStrategy implements INotificationChannelStrategy {
       });
 
       await transporter.sendMail({
-        from: process.env.SMTP_FROM || 'Thư viện Trường học <no-reply@schoollib.vn>',
+        from: process.env.SMTP_FROM || 'Thư viện Trường THPT <no-reply@schoollib.vn>',
         to: payload.recipientEmail,
         subject: payload.title,
         text: payload.message,

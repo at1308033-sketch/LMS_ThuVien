@@ -32,14 +32,23 @@ export class BookEntity {
   }
 
   static validateGradeRange(min?: number | null, max?: number | null): void {
-    if (min != null && (!Number.isInteger(min) || min < 1 || min > 9)) {
-      throw new DomainValidationException('INVALID_GRADE_RANGE', 'Khối lớp khuyến nghị tối thiểu phải từ 1 đến 9.');
+    if (min != null && (!Number.isInteger(min) || min < 10 || min > 12)) {
+      throw new DomainValidationException(
+        'INVALID_GRADE_RANGE',
+        'Khối lớp THPT khuyến nghị tối thiểu phải từ Khối 10 đến Khối 12.',
+      );
     }
-    if (max != null && (!Number.isInteger(max) || max < 1 || max > 9)) {
-      throw new DomainValidationException('INVALID_GRADE_RANGE', 'Khối lớp khuyến nghị tối đa phải từ 1 đến 9.');
+    if (max != null && (!Number.isInteger(max) || max < 10 || max > 12)) {
+      throw new DomainValidationException(
+        'INVALID_GRADE_RANGE',
+        'Khối lớp THPT khuyến nghị tối đa phải từ Khối 10 đến Khối 12.',
+      );
     }
     if (min != null && max != null && min > max) {
-      throw new DomainValidationException('INVALID_GRADE_RANGE', 'Khối lớp tối thiểu không được lớn hơn tối đa.');
+      throw new DomainValidationException(
+        'INVALID_GRADE_RANGE',
+        'Khối lớp tối thiểu không được lớn hơn tối đa.',
+      );
     }
   }
 

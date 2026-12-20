@@ -124,20 +124,20 @@ export class CreateBookDto {
   @Min(1)
   pageCount?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 9 })
+  @ApiPropertyOptional({ minimum: 10, maximum: 12 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(9)
+  @Min(10)
+  @Max(12)
   recommendedGradeMin?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 9 })
+  @ApiPropertyOptional({ minimum: 10, maximum: 12 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(9)
+  @Min(10)
+  @Max(12)
   recommendedGradeMax?: number;
 
   @ApiPropertyOptional()
@@ -204,20 +204,20 @@ export class UpdateBookDto {
   @Min(1)
   pageCount?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 9 })
+  @ApiPropertyOptional({ minimum: 10, maximum: 12 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(9)
+  @Min(10)
+  @Max(12)
   recommendedGradeMin?: number;
 
-  @ApiPropertyOptional({ minimum: 1, maximum: 9 })
+  @ApiPropertyOptional({ minimum: 10, maximum: 12 })
   @IsOptional()
   @Type(() => Number)
   @IsInt()
-  @Min(1)
-  @Max(9)
+  @Min(10)
+  @Max(12)
   recommendedGradeMax?: number;
 
   @ApiPropertyOptional()

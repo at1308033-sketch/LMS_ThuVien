@@ -10,15 +10,15 @@ import { CopyBarcode } from '../value-objects/library-identifiers.vo';
 import { BookCopyEntity, BookEntity } from './catalog.entity';
 
 describe('Catalog Domain Entities (Book & BookCopy)', () => {
-  it('validates grade level boundaries on BookEntity (1..9)', () => {
+  it('validates grade level boundaries on BookEntity (10..12 THPT)', () => {
     expect(() =>
-      BookEntity.validateGradeRange(5, 3),
+      BookEntity.validateGradeRange(12, 10),
     ).toThrow(DomainValidationException);
     expect(() =>
-      BookEntity.validateGradeRange(0, 5),
+      BookEntity.validateGradeRange(9, 12),
     ).toThrow(DomainValidationException);
     expect(() =>
-      BookEntity.validateGradeRange(1, 5),
+      BookEntity.validateGradeRange(10, 12),
     ).not.toThrow();
   });
 

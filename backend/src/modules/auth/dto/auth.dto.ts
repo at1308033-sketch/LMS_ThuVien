@@ -8,7 +8,7 @@ import {
 } from 'class-validator';
 
 export class LoginDto {
-  @ApiPropertyOptional({ example: 'student.primary@schoollib.vn' })
+  @ApiPropertyOptional({ example: 'student.10a1@schoollib.vn' })
   @ValidateIf((o) => !o.email)
   @IsString()
   identifier?: string;

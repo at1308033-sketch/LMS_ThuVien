@@ -7,7 +7,6 @@ export interface AuthenticatedUser {
   fullName: string;
   roles: string[];
   permissions: string[];
-  educationLevel?: 'PRIMARY' | 'SECONDARY' | null;
   className?: string | null;
   gradeLevel?: number | null;
   cardNumber?: string | null;

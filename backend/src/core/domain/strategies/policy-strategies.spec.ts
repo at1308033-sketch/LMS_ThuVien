@@ -18,57 +18,68 @@ describe('School Borrowing & Violation Policy Strategies (Pure OOP)', () => {
   const borrowStrategy = new ConfigurableBorrowPolicyStrategy();
   const violationStrategy = new SchoolViolationPolicyStrategy();
 
-  const primaryPolicy = new LibraryPolicyEntity({
+  const studentPolicy = new LibraryPolicyEntity({
     id: 'p-1',
-    targetGroup: BorrowerPolicyGroup.PRIMARY_STUDENT,
-    maxConcurrentBooks: 2,
-    defaultLoanDays: 7,
+    targetGroup: BorrowerPolicyGroup.STUDENT,
+    maxConcurrentBooks: 4,
+    defaultLoanDays: 14,
     maxRenewals: 1,
     renewalDays: 7,
-    reservationHoldDays: 2,
+    reservationHoldDays: 3,
     allowOverdueRenewal: false,
     damageCompensationRate: 1.0,
     isActive: true,
   });
 
-  it('derives PRIMARY_STUDENT policy group for grade 1-5 and SECONDARY_STUDENT for grade 6-9', () => {
-    const primaryStudent = new StudentEntity({
+  it('derives unified STUDENT policy group for THPT grade 10-12 and TEACHER for staff', () => {
+    const grade10Student = new StudentEntity({
       id: 'st-1',
       userId: 'u-1',
-      fullName: 'Bé An',
+      fullName: 'Nguyễn Minh An',
       accountStatus: AccountStatus.ACTIVE,
-      schoolClassId: 'c-3a',
-      className: '3A',
-      gradeLevel: 3,
+      schoolClassId: 'c-10a1',
+      className: '10A1',
+      gradeLevel: 10,
       academicYearActive: true,
       studentCode: 'HS-01',
       cardNumber: new LibraryCardNumber('LIB-HS-2026-0001'),
       cardStatus: ReaderCardStatus.ACTIVE,
     });
 
-    const secondaryStudent = new StudentEntity({
+    const grade12Student = new StudentEntity({
       id: 'st-2',
       userId: 'u-2',
-      fullName: 'Minh Khôi',
+      fullName: 'Trần Minh Khôi',
       accountStatus: AccountStatus.ACTIVE,
-      schoolClassId: 'c-8a',
-      className: '8A',
-      gradeLevel: 8,
+      schoolClassId: 'c-12a1',
+      className: '12A1',
+      gradeLevel: 12,
       academicYearActive: true,
       studentCode: 'HS-02',
       cardNumber: new LibraryCardNumber('LIB-HS-2026-0002'),
       cardStatus: ReaderCardStatus.ACTIVE,
     });
 
-    expect(primaryStudent.getPolicyGroup()).toBe(BorrowerPolicyGroup.PRIMARY_STUDENT);
-    expect(secondaryStudent.getPolicyGroup()).toBe(BorrowerPolicyGroup.SECONDARY_STUDENT);
+    const teacher = new TeacherEntity({
+      id: 'tc-0',
+      userId: 'u-0',
+      fullName: 'Cô Thu Hà',
+      accountStatus: AccountStatus.ACTIVE,
+      teacherCode: 'GV-00',
+      cardNumber: new LibraryCardNumber('LIB-GV-2026-0000'),
+      cardStatus: ReaderCardStatus.ACTIVE,
+    });
 
-    // Primary policy limits to 2 books max
+    expect(grade10Student.getPolicyGroup()).toBe(BorrowerPolicyGroup.STUDENT);
+    expect(grade12Student.getPolicyGroup()).toBe(BorrowerPolicyGroup.STUDENT);
+    expect(teacher.getPolicyGroup()).toBe(BorrowerPolicyGroup.TEACHER);
+
+    // THPT student policy limits to 4 books max
     expect(() =>
-      borrowStrategy.validateBorrowEligibility(primaryStudent, 2, 1, primaryPolicy),
+      borrowStrategy.validateBorrowEligibility(grade10Student, 4, 1, studentPolicy),
     ).toThrow(DomainConflictException);
     expect(() =>
-      borrowStrategy.validateBorrowEligibility(primaryStudent, 1, 1, primaryPolicy),
+      borrowStrategy.validateBorrowEligibility(grade10Student, 3, 1, studentPolicy),
     ).not.toThrow();
   });
 
@@ -76,11 +87,11 @@ describe('School Borrowing & Violation Policy Strategies (Pure OOP)', () => {
     const expiredYearStudent = new StudentEntity({
       id: 'st-3',
       userId: 'u-3',
-      fullName: 'Linh',
+      fullName: 'Lê Ngọc Linh',
       accountStatus: AccountStatus.ACTIVE,
       schoolClassId: 'c-old',
-      className: '5A',
-      gradeLevel: 5,
+      className: '11A2',
+      gradeLevel: 11,
       academicYearActive: false,
       studentCode: 'HS-03',
       cardNumber: new LibraryCardNumber('LIB-HS-2026-0003'),
@@ -88,7 +99,7 @@ describe('School Borrowing & Violation Policy Strategies (Pure OOP)', () => {
     });
 
     expect(() =>
-      borrowStrategy.validateBorrowEligibility(expiredYearStudent, 0, 1, primaryPolicy),
+      borrowStrategy.validateBorrowEligibility(expiredYearStudent, 0, 1, studentPolicy),
     ).toThrow(DomainForbiddenException);
 
     const lockedTeacher = new TeacherEntity({
@@ -113,7 +124,7 @@ describe('School Borrowing & Violation Policy Strategies (Pure OOP)', () => {
     const goodReturn = violationStrategy.assessReturnCondition(
       PhysicalCondition.GOOD,
       80000,
-      primaryPolicy,
+      studentPolicy,
     );
     expect(goodReturn.shouldRecordIncident).toBe(false);
     expect(goodReturn.compensationAmount).toBe(0);
@@ -121,7 +132,7 @@ describe('School Borrowing & Violation Policy Strategies (Pure OOP)', () => {
     const damagedReturn = violationStrategy.assessReturnCondition(
       PhysicalCondition.DAMAGED,
       80000,
-      primaryPolicy,
+      studentPolicy,
       'Mất trang',
     );
     expect(damagedReturn.shouldRecordIncident).toBe(true);

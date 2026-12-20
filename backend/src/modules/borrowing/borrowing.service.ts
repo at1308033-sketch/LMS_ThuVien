@@ -680,7 +680,7 @@ export class BorrowingService {
               select: {
                 studentCode: true,
                 libraryCardNumber: true,
-                schoolClass: { select: { name: true, educationLevel: true } },
+                schoolClass: { select: { name: true, gradeLevel: true } },
               },
             },
             teacherProfile: {
@@ -741,7 +741,7 @@ export class BorrowingService {
               select: {
                 studentCode: true,
                 libraryCardNumber: true,
-                schoolClass: { select: { name: true, educationLevel: true } },
+                schoolClass: { select: { name: true, gradeLevel: true } },
               },
             },
             teacherProfile: {
