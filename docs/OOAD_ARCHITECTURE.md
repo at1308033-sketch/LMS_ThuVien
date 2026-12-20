@@ -1,5 +1,8 @@
 # Đặc tả kiến trúc và thiết kế hướng đối tượng (OOAD) - LMS Thư Viện
 
+> [!NOTE]
+> Phiên bản mục tiêu dành cho **Hệ thống Quản lý Thư viện Trường Tiểu học & THCS** (22 bảng, Pure OOP Domain Core, 4 vai trò RBAC) đã được cập nhật và tách thành bộ tài liệu chuyên biệt trong [requirements-and-use-cases.md](./requirements/requirements-and-use-cases.md), [domain-model-and-class-diagram.md](./uml/domain-model-and-class-diagram.md), [sequence-diagrams.md](./uml/sequence-diagrams.md), [database-design-and-erd.md](./database/database-design-and-erd.md), [architecture-and-components.md](./architecture/architecture-and-components.md) và [ADR-0004](./adr/0004-school-lms-domain-redesign.md). Nội dung bên dưới lưu lại đặc tả nền tảng giai đoạn khởi đầu để đối chiếu lịch sử tiến hóa kiến trúc.
+
 Đặc tả kiến trúc phân lớp, mô hình đối tượng (BCE), 5 nguyên lý SOLID, 5 Design Patterns, các sơ đồ UML (Component, Class, State, Sequence) và lược đồ cơ sở dữ liệu ERD (3NF) của hệ thống LMS Thư Viện.
 
 ## 1. Kiến trúc phân lớp (Layered Architecture)

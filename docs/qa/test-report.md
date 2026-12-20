@@ -1,44 +1,32 @@
-# Báo cáo kiểm thử tự động và QA - LMS Thư Viện
+# Báo cáo Kiểm thử Tự động & QA: School Library Management System (Tiểu học & THCS)
 
-Tổng hợp kết quả chạy Jest Unit Tests, kết quả biên dịch Next.js 15 và NestJS 11, cùng danh sách kiểm thử chấp nhận theo các mẫu OOAD.
+Tổng hợp kết quả chạy Jest Unit/Integration Tests, kết quả biên dịch Next.js 15 App Router và NestJS 11 cho phiên bản School LMS (4 vai trò, 22 bảng, Pure OOP Domain Core).
 
-## 1. Kết quả kiểm tra tự động
+## 1. Kết quả Kiểm tra Tự động Mới nhất
 
 | Hạng mục | Lệnh chạy | Kết quả | Chi tiết đo được |
 | --- | --- | :---: | --- |
-| Prisma Client và NestJS Build | `cd backend; npm run build` | PASS | `prisma generate` và `nest build` không báo lỗi TypeScript |
-| Backend Unit Tests (Jest) | `cd backend; npm test` | PASS | 9/9 test suites, 24/24 tests pass |
-| Frontend Production Build | `cd frontend; npm run build` | PASS | 27/27 App Router routes biên dịch sạch, không lỗi ESLint/TypeScript |
-| Liên kết tài liệu và ảnh | Kiểm tra file trong repo | PASS | 12/12 ảnh PNG tại `docs/images/` và toàn bộ liên kết Markdown hợp lệ |
+| Prisma Schema Validation | `cd backend; npx prisma validate` | PASS | 22 bảng và 11 enum hợp lệ (`prisma/schema.prisma`) |
+| Prisma & NestJS Build | `cd backend; npm run build` | PASS | `prisma generate` + `nest build` thành công không lỗi TypeScript |
+| Backend Jest Tests | `cd backend; npm test` | PASS | 8/8 test suites, 23/23 tests pass |
+| Frontend Production Build | `cd frontend; npm run build` | PASS | 22 App Router routes (`Generating static pages (24/24)`), ESLint & TypeScript sạch |
 
-## 2. Ánh xạ 9 Jest Test Suites với mẫu OOAD và Use Case
+## 2. Ánh xạ 8 Jest Test Suites với Thiết kế OOAD & Business Rules
 
-| # | File test (`backend/src/`) | Đối tượng kiểm chứng | Các kịch bản đã kiểm tra |
+| # | File test (`backend/src/`) | Đối tượng kiểm chứng | Quy tắc / Kịch bản đã kiểm tra |
 | :-: | --- | --- | --- |
-| 1 | `core/strategies/fine-calculation.strategy.spec.ts` | `FineStrategyFactory` (Strategy + Factory) | Tính phạt Sinh viên (5.000đ/ngày), Giảng viên (3.000đ/ngày, miễn 2 ngày ân hạn), Độc giả tự do (8.000đ/ngày), phụ phí hư hỏng 50.000đ/cuốn, trường hợp trả đúng hạn. |
-| 2 | `core/strategies/borrowing-policy.strategy.spec.ts` | `BorrowingPolicyFactory` (Strategy + Factory) | Kiểm tra hạn mức đồng thời và số ngày mượn mặc định: Sinh viên (5 cuốn / 14 ngày), Giảng viên (10 cuốn / 30 ngày), Độc giả tự do (3 cuốn / 7 ngày). |
-| 3 | `core/states/book.state.spec.ts` | `BookStateFactory` (State + Factory) | `AVAILABLE` cho phép mượn và đặt trước; `BORROWED` chặn mượn mới nhưng cho đặt trước; `MAINTENANCE` chặn cả mượn lẫn đặt trước. |
-| 4 | `core/states/loan.state.spec.ts` | `LoanStateFactory` (State + Factory) | `BORROWED` cho gia hạn tối đa 2 lần; `OVERDUE` chỉ gia hạn tối đa 1 lần; `RETURNED` chặn mọi thao tác gia hạn hoặc trả lại. |
-| 5 | `core/factories/domain-id.factory.spec.ts` | `DomainIdFactory` (Factory) | Sinh mã đúng tiền tố (`BK-`, `RD-`, `LN-`, `FN-`, `RS-`, `NT-`, `AL-`, `SUP-`) và mã thẻ `LIB-YYYY-XXX`. |
-| 6 | `modules/auth/auth.service.spec.ts` | `AuthService` (UC-01) | Khóa tạm 15 phút (`429`) sau 5 lần đăng nhập sai liên tiếp; tạo OTP 6 số và đặt lại mật khẩu. |
-| 7 | `modules/users/users.service.spec.ts` | `UsersService` (UC-02) | Chặn Admin tự xóa tài khoản mình; chặn xóa Admin cuối cùng; chặn hạ quyền Admin cuối cùng xuống Thủ thư. |
-| 8 | `modules/books/books.service.spec.ts` | `BooksService` (Repository DIP + Observer) | Chạy với mock `BOOK_REPOSITORY` không cần DB thật và kiểm tra phát sự kiện `domain.audit.recorded`. |
-| 9 | `modules/fines/fines.service.spec.ts` | `FinesService` (UC-10) | Chặn xóa khoản phạt đã thu (`PAID`), chỉ cho xóa/miễn khoản phạt `UNPAID`. |
+| 1 | `core/factories/domain-id.factory.spec.ts` | `DomainIdFactory` (Factory) | Sinh mã định danh nghiệp vụ theo năm (`BR-`, `BT-`, `HS-`), số thẻ `LIB-HS-YYYY-XXXX` / `LIB-GV-YYYY-XXXX`, và mã bản sao `CopyBarcode`. |
+| 2 | `core/domain/entities/catalog.entity.spec.ts` | `BookEntity` & `BookCopyEntity` | Kiểm tra dải khối khuyến nghị (1..9), chuyển 5 trạng thái `BookCopy` (`AVAILABLE`, `RESERVED`, `BORROWED`, `DAMAGED`, `LOST`) theo `BR-03` & `BR-07`, và phục hồi bản sao hư hỏng. |
+| 3 | `core/domain/entities/borrowing.entity.spec.ts` | `BorrowRequestEntity` & `BorrowTransactionEntity` | Kiểm tra `approve`/`reject`/owner-only `cancel`, trả từng cuốn & chặn trả trùng (`BR-05`), và quy trình gia hạn 2 bước do thủ thư duyệt (`UC-12`, `BR-06`). |
+| 4 | `core/domain/strategies/policy-strategies.spec.ts` | `ConfigurableBorrowPolicyStrategy` & `SchoolViolationPolicyStrategy` | Phân nhóm chính sách `PRIMARY_STUDENT` (khối 1-5) vs `SECONDARY_STUDENT` (khối 6-9) vs `TEACHER`, chặn mượn khi năm học đóng hoặc thẻ/tài khoản khóa (`BR-01`, `BR-02`), chặn mượn khi quá hạn không thu tiền phạt theo ngày, và tính bồi thường hỏng/mất sách. |
+| 5 | `modules/academic/academic.service.spec.ts` | `AcademicService` (UC-03) | Kiểm tra ngày năm học, tự suy diễn `PRIMARY`/`SECONDARY` từ khối lớp 1-9, và import hàng loạt học sinh theo lớp bỏ qua email trùng trong transaction. |
+| 6 | `modules/borrowing/borrowing.service.spec.ts` | `BorrowingService` (UC-08, UC-09, UC-12) | Chặn yêu cầu mượn khi học sinh có phiếu quá hạn, giữ chỗ bản sao khi thủ thư duyệt yêu cầu, và duyệt gia hạn 2 bước qua mock Repository Ports + UnitOfWork. |
+| 7 | `modules/auth/auth.service.spec.ts` | `AuthService` (UC-01, BR-01) | Từ chối tài khoản `LOCKED` dù đúng mật khẩu, cộng dồn số lần sai vào CSDL, và trả context khối/cấp học khi học sinh đăng nhập thành công. |
+| 8 | `modules/auth/guards/roles.guard.spec.ts` | `RolesGuard` & `@PermissionsRequired` (BR-09) | Kiểm thử tích hợp bằng Supertest chứng minh `STUDENT` bị chặn `403` khỏi API quản lý học vụ & giao sách, `LIBRARIAN` bị chặn khỏi API quản trị `ADMIN`. |
 
-## 3. Phạm vi route Next.js 15 (27 routes)
+## 3. Phạm vi Route Frontend Next.js 15
 
-Tất cả 27 routes biên dịch với First Load JS dùng chung ở mức `103 kB`:
-- Công khai: `/`, `/login`, `/forgot-password`
-- Cổng độc giả (`READER`): `/portal`
-- Quản trị và thủ thư (`ADMIN`, `LIBRARIAN`): `/dashboard`, `/search`, `/catalog`, `/catalog/[code]`, `/catalog/[code]/reserve`, `/loans`, `/loans/create`, `/loans/return`, `/loans/renew`, `/loans/[id]`, `/reservations`, `/readers`, `/readers/[id]`, `/fines`, `/suppliers`, `/suppliers/[id]`, `/notifications`, `/reports`, `/reports/charts`, `/audit-log`, `/profile`, `/change-password`
-- Chỉ Quản trị viên (`ADMIN`): `/users`, `/system`
-
-## 4. Danh mục kiểm thử chấp nhận (UAT)
-
-| Mã kiểm thử | Luồng nghiệp vụ | Kết quả kỳ vọng | Trạng thái |
-| --- | --- | --- | :---: |
-| UAT-01 | Đăng nhập sai 5 lần liên tiếp tại `/login` | Trả về `429 Too Many Requests`, khóa đăng nhập 15 phút | Đạt |
-| UAT-02 | Độc giả đăng nhập `/portal` bằng `bac@gmail.com` / `LIB-2026-346` | Hiện hạn mức 5 cuốn/14 ngày, danh sách gợi ý sách, đặt trước và tự gia hạn | Đạt |
-| UAT-03 | Thủ thư lập phiếu mượn 2 cuốn rồi trả lẻ 1 cuốn | Cuốn đã trả chuyển về `AVAILABLE`, phiếu giữ `BORROWED` đến khi trả cuốn cuối, tính phạt đúng bậc | Đạt |
-| UAT-04 | Độc giả đặt trước sách đang mượn, thủ thư bấm chuyển thành phiếu mượn | Đặt trước chuyển `FULFILLED`, sách chuyển `BORROWED`, tạo `Loan` mới trong 1 transaction | Đạt |
-| UAT-05 | Admin xuất Backup JSON tại `/system` | File JSON chứa 9 bảng nghiệp vụ và không kèm `passwordHash` | Đạt |
+- Công khai / Tài khoản: `/`, `/login`, `/forgot-password`, `/profile`, `/change-password`, `/notifications`
+- Cổng Tự phục vụ Bạn đọc: `/portal`, `/portal/student` (giao diện thích ứng Tiểu học khối 1-5 và THCS khối 6-9), `/portal/teacher`, `/search`
+- Nghiệp vụ Thủ thư (`LIBRARIAN`): `/dashboard`, `/catalog`, `/catalog/[id]`, `/inventory`, `/borrow-requests`, `/circulation`, `/reports`
+- Quản trị Hệ thống (`ADMIN`): `/academic` (năm học, lớp, học sinh + bulk import, giáo viên), `/policies`, `/users` (tài khoản & ma trận RBAC), `/audit-log`
