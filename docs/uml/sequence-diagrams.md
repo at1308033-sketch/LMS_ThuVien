@@ -1,25 +1,16 @@
-# Sơ đồ Tuần tự (UML Sequence Diagrams): Hệ thống Quản lý Thư viện Trường THPT
+# Sơ đồ tuần tự (UML Sequence Diagrams) cho hệ thống quản lý thư viện THPT
 
 > [!NOTE]
-> Tài liệu thuộc Giai đoạn 3 (Object-Oriented Design) cho **High School Library Management System** (Trường Trung học Phổ thông - THPT Khối 10-12), đồng bộ với [Phân tích Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md).
-> Tất cả các sơ đồ tuần tự dưới đây mô tả **kiến trúc phân lớp hướng đối tượng thực tế của hệ thống**: `Controller -> Application Service -> Domain Entity / Strategy -> Repository Interface / Prisma Transaction Adapter -> EventBus`, tách biệt hoàn toàn logic nghiệp vụ và Domain Entity khỏi `@prisma/client`.
+> Tài liệu thuộc giai đoạn thiết kế hướng đối tượng (OOD) cho hệ thống quản lý thư viện THPT (Khối 10-12), đồng bộ với [tài liệu phân tích yêu cầu và use case](../requirements/requirements-and-use-cases.md).
+> Các sơ đồ dưới đây bám sát kiến trúc phân lớp hướng đối tượng thực tế của hệ thống (`Controller -> Application Service -> Domain Entity / Strategy -> Repository Interface / Prisma Transaction Adapter -> EventBus`), tách biệt logic nghiệp vụ và Domain Entity khỏi `@prisma/client`.
 
-## Quy ước chung trong Sơ đồ Tuần tự
+## Quy ước chung
 
-- **4 Actors**: `Administrator`, `Librarian`, `Teacher`, `Student` (Học sinh THPT Khối 10, 11, 12).
-- **3 Vòng đời trạng thái tách biệt**:
-  - `BorrowRequestStatus`: `Pending`, `Approved`, `Rejected`, `Cancelled`.
-  - `BorrowTransactionStatus`: `Borrowed`, `Returned`, `Overdue`, `Lost`.
-  - `BookCopyStatus`: `Available`, `Reserved`, `Borrowed`, `Damaged`, `Lost`.
-- **Ranh giới giao dịch & bất biến**: Mọi thao tác chuyển trạng thái chéo thực thể (`UC-09`, `UC-10`, `UC-11`) đều chạy trong `UnitOfWork (Transaction)`, còn tác vụ phụ trợ (`Notification` ở `UC-15` và `AuditLog` ở `BR-10`) được phát bất đồng bộ qua `EventEmitter` sau khi commit thành công.
+Hệ thống gồm 4 tác nhân: `Administrator`, `Librarian`, `Teacher` và `Student` (học sinh THPT Khối 10, 11, 12). Ba vòng đời trạng thái được quản lý độc lập gồm `BorrowRequestStatus` (`Pending`, `Approved`, `Rejected`, `Cancelled`), `BorrowTransactionStatus` (`Borrowed`, `Returned`, `Overdue`, `Lost`) và `BookCopyStatus` (`Available`, `Reserved`, `Borrowed`, `Damaged`, `Lost`). Mọi thao tác chuyển trạng thái chéo thực thể (`UC-09`, `UC-10`, `UC-11`) chạy trong `UnitOfWork (Transaction)`, còn các tác vụ phụ trợ (`Notification` ở `UC-15` và `AuditLog` ở `BR-10`) được phát bất đồng bộ qua `EventEmitter` sau khi commit thành công.
 
----
+## 1. Sequence 1 (`UC-01`): Đăng nhập và xác thực RBAC
 
-## 1. Sequence 1 (`UC-01`): Đăng nhập & Xác thực RBAC
-
-- **Các đối tượng tham gia**: `NguoiDung (Actor)`, `WebApp`, `AuthController`, `AuthService`, `UserRepository`, `UserEntity`, `JwtService`.
-- **Điều kiện tiên quyết**: Tài khoản đã được `Administrator` khởi tạo trong hệ thống (`UC-02`); người dùng nhập thông tin đăng nhập trên giao diện `WebApp`.
-- **Bất biến & nhánh ngoại lệ (`alt`)**: Chỉ tài khoản có trạng thái `ACTIVE` mới được phép đăng nhập (`BR-01`); nhánh `alt` tách biệt trường hợp sai thông tin xác thực (`401 Unauthorized`), tài khoản bị khóa/ngừng hoạt động `LOCKED` hoặc `INACTIVE` (`403 Forbidden`), và đăng nhập thành công `200 OK` kèm JWT + thông tin vai trò để điều hướng đúng giao diện (`Administrator`, `Librarian`, `Teacher`, `Student`).
+Luồng đăng nhập đi qua `NguoiDung (Actor)`, `WebApp`, `AuthController`, `AuthService`, `UserRepository`, `UserEntity` và `JwtService`, áp dụng cho tài khoản đã được `Administrator` khởi tạo (`UC-02`). Chỉ tài khoản có trạng thái `ACTIVE` mới được cấp quyền đăng nhập (`BR-01`); các nhánh `alt` tách riêng trường hợp sai thông tin xác thực (`401 Unauthorized`), tài khoản bị khóa `LOCKED` hoặc `INACTIVE` (`403 Forbidden`), và đăng nhập thành công `200 OK` kèm JWT để điều hướng giao diện theo vai trò (`Administrator`, `Librarian`, `Teacher`, `Student`).
 
 ```mermaid
 sequenceDiagram
@@ -68,13 +59,9 @@ sequenceDiagram
     end
 ```
 
----
+## 2. Sequence 2 (`UC-07`): Tra cứu sách và xem bản sao khả dụng
 
-## 2. Sequence 2 (`UC-07`): Tra cứu Sách & Xem Bản sao Khả dụng
-
-- **Các đối tượng tham gia**: `DocGia (Student/Teacher)`, `CatalogUI`, `CatalogController`, `PermissionGuard`, `CatalogService`, `BookCatalogRepository`, `BookCopyRepository`.
-- **Điều kiện tiên quyết**: `Student` hoặc `Teacher` đã đăng nhập hợp lệ với JWT còn hiệu lực và vai trò được cấp quyền `catalog:read`.
-- **Bất biến & nhánh ngoại lệ (`alt`/`opt`)**: Lọc đầu sách theo từ khóa, tác giả, thể loại, độ tuổi/khối lớp khuyến nghị; truy vấn tổng hợp `availableCopyCount` (`BookCopy.status == Available`) theo từng `Book` mà không làm lộ bản ghi tình trạng bảo trì/hư hỏng nội bộ của `BookCopy` (`FR-03.2`, `BR-09`); nhánh `alt` chặn truy cập khi thiếu quyền (`403 Forbidden`).
+Khi `Student` hoặc `Teacher` đã đăng nhập với JWT hợp lệ và có quyền `catalog:read`, yêu cầu tra cứu đi qua `CatalogUI`, `CatalogController`, `PermissionGuard`, `CatalogService`, `BookCatalogRepository` và `BookCopyRepository`. Hệ thống lọc đầu sách theo từ khóa, tác giả, thể loại và khối lớp khuyến nghị, sau đó tổng hợp `availableCopyCount` (`BookCopy.status == Available`) cho từng `Book` mà không làm lộ ghi chú bảo trì hoặc hư hỏng nội bộ (`FR-03.2`, `BR-09`), đồng thời chặn `403 Forbidden` nếu thiếu quyền.
 
 ```mermaid
 sequenceDiagram
@@ -110,13 +97,9 @@ sequenceDiagram
     end
 ```
 
----
+## 3. Sequence 3 (`UC-08`): Gửi yêu cầu mượn sách (`BorrowRequest`)
 
-## 3. Sequence 3 (`UC-08`): Gửi Yêu cầu Mượn sách (`BorrowRequest`)
-
-- **Các đối tượng tham gia**: `DocGia (Teacher/Student)`, `PortalUI`, `BorrowRequestController`, `BorrowRequestService`, `BorrowerProfileRepository`, `PolicyRepository`, `BorrowPolicyStrategy`, `BookCopyRepository`, `BorrowRequestRepository`, `BorrowRequestEntity`.
-- **Điều kiện tiên quyết**: `Teacher` hoặc `Student` đã đăng nhập với quyền `borrow-request:create` và chọn tối thiểu 1 đầu sách cần mượn từ danh mục (`UC-07`).
-- **Bất biến & nhánh ngoại lệ (`alt`)**: Xác minh tài khoản `ACTIVE` (`BR-01`), hồ sơ lớp thuộc niên khóa đang hoạt động hoặc thẻ giáo viên hợp lệ (`BR-02`), hạn mức động đọc từ `LibraryPolicy` (`BR-08`) tính trên tổng số sách đang giữ ở `BorrowTransaction` cộng các `BorrowRequest` trạng thái `Pending`/`Approved`, và đảm bảo mỗi đầu sách yêu cầu còn ít nhất 1 `BookCopy` trạng thái `Available`; nhánh `alt` từ chối (`403`/`400`/`409`) khi vi phạm quy tắc hoặc tạo `BorrowRequest(Pending)` (`201 Created`).
+Sau khi chọn tối thiểu 1 đầu sách từ danh mục (`UC-07`) với quyền `borrow-request:create`, yêu cầu của `Teacher` hoặc `Student` đi qua `PortalUI`, `BorrowRequestController`, `BorrowRequestService`, `BorrowerProfileRepository`, `PolicyRepository`, `BorrowPolicyStrategy`, `BookCopyRepository`, `BorrowRequestRepository` và `BorrowRequestEntity`. Hệ thống xác minh tài khoản `ACTIVE` (`BR-01`), hồ sơ lớp thuộc năm học hiện hành hoặc thẻ giáo viên hợp lệ (`BR-02`), hạn mức động từ `LibraryPolicy` (`BR-08`) tính cả số sách đang mượn ở `BorrowTransaction` lẫn các `BorrowRequest` ở trạng thái `Pending`/`Approved`, và kiểm tra mỗi đầu sách còn ít nhất 1 `BookCopy` ở trạng thái `Available`; nếu đạt sẽ tạo `BorrowRequest(Pending)` (`201 Created`), ngược lại trả về `403`, `400` hoặc `409`.
 
 ```mermaid
 sequenceDiagram
@@ -170,13 +153,9 @@ sequenceDiagram
     end
 ```
 
----
+## 4. Sequence 4 (`UC-09`): Thủ thư duyệt hoặc từ chối yêu cầu mượn
 
-## 4. Sequence 4 (`UC-09`): Thủ thư Duyệt / Từ chối Yêu cầu Mượn
-
-- **Các đối tượng tham gia**: `ThuThu (Librarian)`, `LibrarianUI`, `BorrowRequestController`, `BorrowRequestService`, `UnitOfWork (Transaction)`, `BorrowRequestRepository`, `BookCopyRepository`, `BorrowRequestEntity`, `BookCopyEntity`, `EventEmitter`.
-- **Điều kiện tiên quyết**: `Librarian` đã xác thực và có quyền `borrow-request:review` (`BR-09`); tồn tại `BorrowRequest` cần xử lý.
-- **Bất biến & nhánh ngoại lệ (`alt`/`par`)**: Thực thi bên trong `UnitOfWork (Transaction)` để khóa và xác minh yêu cầu vẫn đang `Pending` (`409 Conflict` nếu đã xử lý hoặc hủy). Nhánh `Duyệt` chọn bản sao `Available`, gọi `BookCopyEntity.reserve()` (`Available` sang `Reserved`) và `BorrowRequestEntity.approve()` (`Pending` sang `Approved`), lưu cả hai rồi phát `RequestReviewedEvent(APPROVED)`; nhánh `Từ chối` gọi `BorrowRequestEntity.reject(reason)` (`Pending` sang `Rejected`) rồi phát `RequestReviewedEvent(REJECTED)` tới `Notification` (`UC-15`) và `AuditLog` (`BR-10`).
+Khi `Librarian` có quyền `borrow-request:review` (`BR-09`) xử lý một `BorrowRequest`, luồng thực thi đi qua `LibrarianUI`, `BorrowRequestController`, `BorrowRequestService`, `UnitOfWork (Transaction)`, `BorrowRequestRepository`, `BookCopyRepository`, `BorrowRequestEntity`, `BookCopyEntity` và `EventEmitter`. Toàn bộ bước kiểm tra và cập nhật chạy trong `UnitOfWork (Transaction)` để khóa yêu cầu và xác minh trạng thái `Pending` (`409 Conflict` nếu đã xử lý hoặc hủy). Nhánh `Duyệt` chọn bản sao `Available`, gọi `BookCopyEntity.reserve()` (`Available` sang `Reserved`) và `BorrowRequestEntity.approve()` (`Pending` sang `Approved`), lưu cả hai rồi phát `RequestReviewedEvent(APPROVED)`; nhánh `Từ chối` gọi `BorrowRequestEntity.reject(reason)` (`Pending` sang `Rejected`) rồi phát `RequestReviewedEvent(REJECTED)` tới `Notification` (`UC-15`) và `AuditLog` (`BR-10`).
 
 ```mermaid
 sequenceDiagram
@@ -250,13 +229,9 @@ sequenceDiagram
     end
 ```
 
----
-
 ## 5. Sequence 5 (`UC-10`): Giao sách (`Checkout`)
 
-- **Các đối tượng tham gia**: `ThuThu (Librarian)`, `CirculationUI`, `CirculationController`, `CirculationService`, `UnitOfWork (Transaction)`, `BorrowerProfileRepository`, `BookCopyRepository`, `BorrowTransactionRepository`, `BookCopyEntity`, `BorrowTransactionEntity`, `EventEmitter`.
-- **Điều kiện tiên quyết**: `Librarian` đã xác thực với quyền `circulation:checkout`; bạn đọc đến quầy nhận sách từ `BorrowRequest` đã `Approved` hoặc mượn trực tiếp với mã bản sao vật lý (`copyCode`).
-- **Bất biến & nhánh ngoại lệ (`alt`/`opt`/`par`)**: Thực hiện toàn bộ trong Database Transaction nguyên tử để đảm bảo `BR-03` và `BR-04` (khóa `BookCopy`, kiểm tra trạng thái phải là `Available` hoặc `Reserved` cho đúng người mượn/yêu cầu, từ chối `409 Conflict` nếu đang `Borrowed`/`Damaged`/`Lost`). Xác minh điều kiện bạn đọc (`BR-01`, `BR-02`), hạn mức (`BR-08`) và đọc `loanDays` từ `LibraryPolicy`, thực thi `BookCopyEntity.checkout()`, tạo `BorrowTransaction(Borrowed)` kèm `BorrowItem`, cập nhật `BorrowRequest` liên kết nếu có, commit rồi phát `LoanCheckedOutEvent` tới `Notification` (`UC-15`) và `AuditLog` (`BR-10`).
+Nghiệp vụ giao sách tại quầy do `Librarian` (quyền `circulation:checkout`) thực hiện từ `BorrowRequest` đã `Approved` hoặc mượn trực tiếp qua `copyCode`, phối hợp giữa `CirculationUI`, `CirculationController`, `CirculationService`, `UnitOfWork (Transaction)`, `BorrowerProfileRepository`, `BookCopyRepository`, `BorrowTransactionRepository`, `BookCopyEntity`, `BorrowTransactionEntity` và `EventEmitter`. Database Transaction nguyên tử bảo đảm `BR-03` và `BR-04` bằng cách khóa `BookCopy` và kiểm tra trạng thái phải là `Available` hoặc `Reserved` cho đúng người mượn (`409 Conflict` nếu đang `Borrowed`/`Damaged`/`Lost`). Sau khi xác minh điều kiện bạn đọc (`BR-01`, `BR-02`), hạn mức (`BR-08`) và `loanDays` từ `LibraryPolicy`, hệ thống gọi `BookCopyEntity.checkout()`, tạo `BorrowTransaction(Borrowed)` kèm `BorrowItem`, cập nhật `BorrowRequest` liên kết nếu có, commit rồi phát `LoanCheckedOutEvent` tới `Notification` (`UC-15`) và `AuditLog` (`BR-10`).
 
 ```mermaid
 sequenceDiagram
@@ -322,13 +297,9 @@ sequenceDiagram
     end
 ```
 
----
+## 6. Sequence 6 (`UC-11`): Xác nhận trả sách và xử lý hư hỏng hoặc mất
 
-## 6. Sequence 6 (`UC-11`): Xác nhận Trả sách & Xử lý Hư hỏng / Mất
-
-- **Các đối tượng tham gia**: `ThuThu (Librarian)`, `CirculationUI`, `CirculationController`, `CirculationService`, `UnitOfWork (Transaction)`, `BorrowTransactionRepository`, `BookCopyRepository`, `BorrowTransactionEntity`, `BookCopyEntity`, `EventEmitter`.
-- **Điều kiện tiên quyết**: `Librarian` có quyền `circulation:return`; tồn tại `BorrowTransaction` ở trạng thái `Borrowed` hoặc `Overdue` chứa các `BorrowItem` chưa được ghi nhận trả.
-- **Bất biến & nhánh ngoại lệ (`alt`/`par`)**: Tuân thủ `BR-05` (chặn trả trùng nếu `BorrowItem` đã trả trước đó) và `BR-07` (đồng bộ trạng thái `BookCopy`: trả bình thường chuyển về `Available`, hư hỏng chuyển `Damaged` kèm ghi chú/vi phạm, báo mất chuyển `Lost` và cập nhật giao dịch sang `Lost` nếu không thu hồi được). Khi toàn bộ bản sao không mất đã trả (hoặc chốt mất), cập nhật `BorrowTransaction` sang `Returned` (hoặc `Lost`), commit và phát `LoanReturnedEvent` tới `Notification` (`UC-15`) và `AuditLog` (`BR-10`).
+Khi `Librarian` có quyền `circulation:return` xử lý một `BorrowTransaction` đang `Borrowed` hoặc `Overdue`, luồng tương tác diễn ra giữa `CirculationUI`, `CirculationController`, `CirculationService`, `UnitOfWork (Transaction)`, `BorrowTransactionRepository`, `BookCopyRepository`, `BorrowTransactionEntity`, `BookCopyEntity` và `EventEmitter`. Hệ thống kiểm tra `BR-05` để chặn trả trùng các `BorrowItem` đã đóng trước đó và áp dụng `BR-07` để đồng bộ trạng thái `BookCopy`: trả bình thường chuyển về `Available`, hư hỏng chuyển `Damaged` kèm ghi nhận vi phạm, báo mất chuyển `Lost`. Khi mọi bản sao chưa mất đã được trả (hoặc chốt mất), `BorrowTransaction` chuyển sang `Returned` (hoặc `Lost`), commit rồi phát `LoanReturnedEvent` tới `Notification` (`UC-15`) và `AuditLog` (`BR-10`).
 
 ```mermaid
 sequenceDiagram
@@ -390,13 +361,9 @@ sequenceDiagram
     end
 ```
 
----
+## 7. Sequence 7 (`UC-12`): Gửi yêu cầu và duyệt gia hạn sách
 
-## 7. Sequence 7 (`UC-12`): Gửi Yêu cầu & Thủ thư Duyệt Gia hạn Sách
-
-- **Các đối tượng tham gia**: `DocGia (Student/Teacher)`, `ThuThu (Librarian)`, `LibraryUI`, `CirculationController`, `CirculationService`, `PolicyRepository`, `BorrowTransactionRepository`, `BorrowRequestRepository`, `BorrowTransactionEntity`, `EventEmitter`.
-- **Điều kiện tiên quyết**: Giao dịch đang tồn tại và thuộc quyền của người mượn (`circulation:renew`) hoặc được Thủ thư xử lý (`circulation:renew-review`).
-- **Bất biến & nhánh ngoại lệ (`alt`/`par`)**: Quy trình tách làm 2 bước (đã chốt nghiệp vụ): (A) Học sinh/Giáo viên gửi đề nghị gia hạn (`renewalRequestStatus = PENDING`), hệ thống phát thông báo tới Thủ thư; (B) Thủ thư kiểm tra `BR-06` (`Borrowed`, `renewCount < policy.maxRenewals`, không có `BorrowRequest Approved` đang chờ giữ sách) để duyệt (`APPROVED`, cộng `dueDate` và tăng `renewCount`) hoặc từ chối (`REJECTED`) kèm thông báo & `AuditLog`.
+Luồng gia hạn phối hợp `DocGia (Student/Teacher)`, `ThuThu (Librarian)`, `LibraryUI`, `CirculationController`, `CirculationService`, `PolicyRepository`, `BorrowTransactionRepository`, `BorrowRequestRepository`, `BorrowTransactionEntity` và `EventEmitter`, phân tách quyền gửi (`circulation:renew`) và quyền duyệt (`circulation:renew-review`). Quy trình đi qua 2 bước: (A) `Student` hoặc `Teacher` gửi đề nghị gia hạn (`renewalRequestStatus = PENDING`) và hệ thống báo cho Thủ thư; (B) Thủ thư kiểm tra `BR-06` (`Borrowed`, `renewCount < policy.maxRenewals`, không có `BorrowRequest Approved` đang chờ giữ sách) để duyệt (`APPROVED`, cộng `dueDate` và tăng `renewCount`) hoặc từ chối (`REJECTED`) kèm thông báo và `AuditLog`.
 
 ```mermaid
 sequenceDiagram

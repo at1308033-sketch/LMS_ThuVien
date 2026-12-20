@@ -1,24 +1,22 @@
-# Mô hình Miền Nghiệp vụ & Thiết kế Lớp (OOA / OOD): Hệ thống Quản lý Thư viện Trường THPT
+# Mô hình miền nghiệp vụ và thiết kế lớp (OOA / OOD): Hệ thống quản lý thư viện trường THPT
 
 > [!NOTE]
-> Tài liệu thuộc Giai đoạn 2 và 3 (Object-Oriented Analysis & Design) của **High School Library Management System** (Trường THPT Khối 10-12), đồng bộ trực tiếp với [Tài liệu Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md) và mã nguồn tại `backend/src/core/domain/`.
+> Tài liệu thuộc Giai đoạn 2 và 3 (Object-Oriented Analysis & Design) của High School Library Management System (Trường THPT Khối 10-12), đồng bộ với [Tài liệu Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md) và mã nguồn tại `backend/src/core/domain/`.
 
-## 1. Đối chiếu Kiến trúc Ban đầu và Mô hình Miền THPT
+## 1. Đối chiếu kiến trúc ban đầu và mô hình miền THPT
 
-Từ kiến trúc ban đầu dành cho thư viện công cộng/đại học, mô hình miền được chuẩn hóa hoàn toàn cho **Trường THPT (Khối 10, 11, 12)**:
+Từ thiết kế ban đầu cho thư viện đại học/công cộng, mô hình miền được chuẩn hóa cho Trường THPT (Khối 10, 11, 12):
 
-| Khía cạnh | Nền tảng Ban đầu | Thiết kế Hiện hành (Trường THPT) |
+| Khía cạnh | Nền tảng ban đầu | Thiết kế hiện hành (Trường THPT) |
 | --- | --- | --- |
-| Lược đồ dữ liệu | 10 bảng Prisma (`User`, `Supplier`, `Book` gộp bản sao vật lý, `Reader`, `Loan`, `Fine`). Chưa có năm học, khối, lớp. | 22 bảng, 10 Enum chuẩn 3NF: tách biệt danh mục (`Book`, `Author`, `Publisher`, `Category`) khỏi từng bản sao vật lý (`BookCopy`), và bổ sung tổ chức học vụ THPT (`AcademicYear`, `SchoolClass` Khối 10-12, `Student`, `Teacher`). |
-| Tính đóng gói của Entity | Quy tắc nằm rải rác ở service hoặc `State` tách rời. | Domain Entities (`BookCopyEntity`, `BorrowRequestEntity`, `BorrowTransactionEntity`, `SchoolClassEntity`) đóng gói trực tiếp bất biến và chuyển trạng thái (`BR-01`..`BR-10`). |
-| Độc lập tầng Miền (DIP) | `IBookRepository` import kiểu `@prisma/client`; nhiều service inject `PrismaService`. | Domain Entities, Value Objects, Enums và toàn bộ Repository Ports thuần TypeScript 100%, **0 import từ `@nestjs/*` hay `@prisma/client`**. |
-| Chính sách mượn trả | Hardcode theo `STUDENT`, `LECTURER`, `PUBLIC`. | `LibraryPolicy` lưu cấu hình động trong CSDL theo 2 nhóm THPT (`STUDENT`, `TEACHER`), được đánh giá qua `IBorrowPolicyStrategy`. |
+| Lược đồ dữ liệu | 10 bảng Prisma (`User`, `Supplier`, `Book` gộp bản sao vật lý, `Reader`, `Loan`, `Fine`), chưa có năm học và lớp. | 22 bảng, 10 enum chuẩn 3NF: tách danh mục (`Book`, `Author`, `Publisher`, `Category`) khỏi từng bản sao (`BookCopy`), bổ sung tổ chức học vụ THPT (`AcademicYear`, `SchoolClass` Khối 10-12, `Student`, `Teacher`). |
+| Tính đóng gói của Entity | Quy tắc nằm ở service hoặc lớp `State` tách rời. | Domain Entities (`BookCopyEntity`, `BorrowRequestEntity`, `BorrowTransactionEntity`, `SchoolClassEntity`) đóng gói trực tiếp chuyển trạng thái và bất biến (`BR-01`..`BR-10`). |
+| Độc lập tầng miền (DIP) | `IBookRepository` import kiểu `@prisma/client`; nhiều service gọi trực tiếp `PrismaService`. | Domain Entities, Value Objects, Enums và Repository Ports viết bằng TypeScript thuần, không import `@nestjs/*` hay `@prisma/client`. |
+| Chính sách mượn trả | Hardcode theo `STUDENT`, `LECTURER`, `PUBLIC`. | `LibraryPolicy` lưu cấu hình động trong CSDL theo 2 nhóm THPT (`STUDENT`, `TEACHER`), đánh giá qua `IBorrowPolicyStrategy`. |
 
----
+## 2. Phân tích đối tượng nghiệp vụ (Object-Oriented Analysis)
 
-## 2. Phân tích Đối tượng Nghiệp vụ (Object-Oriented Analysis)
-
-### 2.1. Bảng phân loại Khái niệm Miền Nghiệp vụ
+### 2.1. Bảng phân loại khái niệm miền nghiệp vụ
 
 | Nhóm miền | Tên khái niệm | Phân loại OOA | Vai trò và trách nhiệm chính |
 | --- | --- | --- | --- |
@@ -34,7 +32,7 @@ Từ kiến trúc ban đầu dành cho thư viện công cộng/đại học, m�
 | Academic | `Teacher` | Entity | Hồ sơ giáo viên gắn với `User`, tổ bộ môn và `LibraryCardNumber`; thực thi `IBorrowerProfile`. |
 | Academic | `LibraryCardNumber` | Value Object | Số thẻ thư viện chuẩn hóa (ví dụ `LIB-2026-001`), bất biến và so sánh theo giá trị. |
 | Academic | `IBorrowerProfile` | Domain Interface | Giao diện chung cho người mượn (`Student`, `Teacher`) gồm `getPolicyGroup()`, `canBorrow()`, `getCardNumber()`. |
-| Catalog & Inventory | `Book` | Entity | Đầu sách thư mục (`title`, `isbn`, `publishYear`, `recommendedStage`, liên kết `Category` và `Publisher`), không đại diện cho một cuốn vật lý đơn lẻ. |
+| Catalog & Inventory | `Book` | Entity | Đầu sách thư mục (`title`, `isbn`, `publishYear`, `recommendedGradeMin`, `recommendedGradeMax`, liên kết `Category` và `Publisher`), không đại diện cho một cuốn vật lý đơn lẻ. |
 | Catalog & Inventory | `Author` | Entity | Tác giả của một hoặc nhiều đầu sách. |
 | Catalog & Inventory | `Publisher` | Entity | Nhà xuất bản phát hành đầu sách. |
 | Catalog & Inventory | `Category` | Entity | Thể loại / môn học phân loại đầu sách. |
@@ -61,73 +59,65 @@ Từ kiến trúc ban đầu dành cho thư viện công cộng/đại học, m�
 
 ### 2.2. Thiết kế `Student`, `Teacher` và `User`: Composition thay cho Inheritance
 
-Trong thiết kế mục tiêu, `Student` và `Teacher` không kế thừa từ `User`, và cũng không tạo cây kế thừa chung như `BasePerson` hay `BasePersonService`. Quyết định này dựa trên 4 lý do kỹ thuật cụ thể:
+`Student` và `Teacher` liên kết với `User` qua Composition/Association (`User "1" --> "0..1" Student`, `User "1" --> "0..1" Teacher`) và không tạo lớp cha chung như `BasePerson` hay `BasePersonService`:
 
-1. **Tách biệt trách nhiệm xác thực và hồ sơ học vụ**: `User` chịu trách nhiệm đăng nhập, mật khẩu, khóa tài khoản và phân quyền RBAC (`Administrator` và `Librarian` cũng là `User` nhưng không phải người đi học hay giáo viên). Nếu cho `Student` và `Teacher` kế thừa `User`, mọi thay đổi ở lớp bảo mật sẽ kéo theo cấu trúc dữ liệu học vụ.
-2. **Thuộc tính và vòng đời không tương đồng**: `Student` gắn chặt với `SchoolClass` và `AcademicYear` (thay đổi theo từng năm học, phân biệt `PRIMARY` và `SECONDARY`), trong khi `Teacher` gắn với mã giáo viên và tổ bộ môn. Việc dùng Composition/Association (`User "1" --> "0..1" Student`, `User "1" --> "0..1" Teacher`) cho phép quản trị viên tạo trước hồ sơ lớp học/học sinh rồi liên kết tài khoản đăng nhập sau mà không cần đa kế thừa hay bảng cha cồng kềnh.
-3. **Tránh `BasePersonService` dư thừa**: Trong kiến trúc NestJS, nghiệp vụ quản lý lớp/học sinh (`AcademicService`) và nghiệp vụ kiểm tra tư cách mượn sách khác nhau hoàn toàn. Gom chung vào một `BasePersonService` tạo ra các phương thức ghi đè rỗng hoặc điều kiện rẽ nhánh `if (type === 'STUDENT')`.
-4. **Đa hình gọn nhẹ qua `IBorrowerProfile`**: Để `BorrowingService` kiểm tra tư cách mượn của học sinh và giáo viên bằng cùng một luồng xử lý, cả `Student` và `Teacher` cùng cài đặt giao diện **`IBorrowerProfile`** với 3 phương thức tối thiểu:
+1. Tách xác thực khỏi hồ sơ học vụ: `User` quản lý đăng nhập, mật khẩu, khóa tài khoản và RBAC (`Administrator` và `Librarian` cũng là `User` nhưng không cần hồ sơ học sinh/giáo viên). Nếu cho `Student` và `Teacher` kế thừa `User`, mọi thay đổi ở lớp bảo mật sẽ kéo theo bảng học vụ.
+2. Thuộc tính và vòng đời khác nhau: `Student` gắn với `SchoolClass` và `AcademicYear` (thay đổi theo từng năm học từ Khối 10 đến 12), còn `Teacher` gắn với mã giáo viên và tổ bộ môn. Dùng Composition cho phép tạo hồ sơ học sinh/lớp học trước rồi liên kết tài khoản sau mà không phải ghép vào một bảng cha cồng kềnh.
+3. Tránh `BasePersonService` dư thừa: quản lý lớp/học sinh (`AcademicService`) và kiểm tra điều kiện mượn sách khác nhau về nghiệp vụ, nếu gom chung sẽ phát sinh các nhánh `if (type === 'STUDENT')`.
+4. Đa hình gọn qua `IBorrowerProfile`: `BorrowingService` kiểm tra tư cách mượn của học sinh và giáo viên qua giao diện chung `IBorrowerProfile`:
    - `getPolicyGroup(): BorrowerPolicyGroup`: `Student` trả về `BorrowerPolicyGroup.STUDENT` (áp dụng thống nhất cho Khối 10-12 THPT); `Teacher` trả về `BorrowerPolicyGroup.TEACHER`.
-   - `canBorrow(): boolean`: kiểm tra điều kiện hồ sơ theo `BR-02` (ví dụ `Student` phải thuộc `SchoolClass` trong `AcademicYear` đang hoạt động và có thẻ hợp lệ).
+   - `canBorrow(): boolean`: kiểm tra điều kiện hồ sơ theo `BR-02` (`Student` phải thuộc `SchoolClass` trong `AcademicYear` đang hoạt động và có thẻ `ACTIVE`).
    - `getCardNumber(): LibraryCardNumber`: trả về số thẻ thư viện của người mượn.
 
----
-
-## 3. Thiết kế Hướng đối tượng (OOD) và Nguyên tắc SOLID
+## 3. Thiết kế hướng đối tượng (OOD) và nguyên lý SOLID
 
 ### 3.1. Tính đóng gói (Encapsulation) trên Domain Entities
 
-Khác với hiện trạng ở `LoansService` (nơi service điều phối trực tiếp các bản ghi dữ liệu Prisma), các Domain Entity trong thiết kế mới tự bảo vệ bất biến trạng thái qua phương thức nghiệp vụ riêng:
+Các Domain Entity tự giữ quy tắc chuyển trạng thái qua phương thức miền thay vì giao toàn bộ logic cập nhật bản ghi cho service:
 
 | Entity | Phương thức miền | Quy tắc bất biến được đóng gói (`BR`) |
 | --- | --- | --- |
-| `BookCopy` | `reserve()` | Chỉ cho phép giữ chỗ khi `status === Available`; chuyển sang `Reserved`. Chặn nếu sách đang `Borrowed`, `Damaged` hoặc `Lost`. |
+| `BookCopy` | `reserve()` | Chỉ cho giữ chỗ khi `status === Available`; chuyển sang `Reserved`. Chặn nếu sách đang `Borrowed`, `Damaged` hoặc `Lost`. |
 | `BookCopy` | `releaseReservation()` | Chuyển từ `Reserved` về `Available` khi hết hạn giữ chỗ hoặc yêu cầu bị hủy trước khi giao. |
-| `BookCopy` | `markBorrowed()` | Chỉ cho phép giao mượn khi `status === Available` hoặc `status === Reserved` (`BR-03`); chuyển sang `Borrowed`. |
-| `BookCopy` | `returnWithCondition(condition)` | Cập nhật `physicalCondition` và đồng bộ `status` theo `BR-07`: `GOOD` hoặc `WORN` trở về `Available`, `DAMAGED` chuyển sang `Damaged`, `LOST` chuyển sang `Lost`. |
+| `BookCopy` | `markBorrowed()` | Chỉ cho giao mượn khi `status === Available` hoặc `status === Reserved` (`BR-03`); chuyển sang `Borrowed`. |
+| `BookCopy` | `returnWithCondition(condition)` | Cập nhật `physicalCondition` và đồng bộ `status` theo `BR-07`: `GOOD` hoặc `WORN` về `Available`, `DAMAGED` sang `Damaged`, `LOST` sang `Lost`. |
 | `BorrowRequest` | `approve(reviewerId, now)` | Chỉ duyệt khi `status === Pending`; chuyển sang `Approved`, lưu người duyệt và thời điểm duyệt. |
 | `BorrowRequest` | `reject(reviewerId, reason)` | Chỉ từ chối khi `status === Pending` và `reason` không rỗng; chuyển sang `Rejected`. |
 | `BorrowRequest` | `cancel(requesterId)` | Chỉ người tạo yêu cầu và khi `status === Pending` mới được hủy (`FR-04.1`); chuyển sang `Cancelled`. |
-| `BorrowTransaction` | `returnItem(copyId, condition, returnDate)` | Tìm đúng `BorrowItem` theo `copyId`, chặn trả trùng nếu `returnedAt != null` (`BR-05`), cập nhật `BorrowItemStatus` (`Returned`, `Damaged`, `Lost`) và `returnedAt`. Nếu toàn bộ item đã kết thúc, tự chuyển `BorrowTransaction.status` sang `Returned` (hoặc `Lost` nếu tất cả bị mất). |
+| `BorrowTransaction` | `returnItem(copyId, condition, returnDate)` | Tìm `BorrowItem` theo `copyId`, chặn trả trùng nếu `returnedAt != null` (`BR-05`), cập nhật `BorrowItemStatus` (`Returned`, `Damaged`, `Lost`) và `returnedAt`. Khi toàn bộ item kết thúc, tự chuyển `BorrowTransaction.status` sang `Returned` (hoặc `Lost`). |
 | `BorrowTransaction` | `requestRenewal(requesterId)` | Chỉ người mượn hợp lệ và khi `status === Borrowed` và `renewalRequestStatus !== PENDING` mới gửi được yêu cầu gia hạn (`FR-04.5`). |
-| `BorrowTransaction` | `approveRenewal(librarianId, extraDays, maxRenewals)` | Thủ thư duyệt khi `renewalRequestStatus === PENDING`, `status === Borrowed` và `renewCount < maxRenewals` (`BR-06`). Tăng `renewCount` và cộng `extraDays` vào `dueDate`. |
+| `BorrowTransaction` | `approveRenewal(librarianId, extraDays, maxRenewals)` | Thủ thư duyệt khi `renewalRequestStatus === PENDING`, `status === Borrowed` và `renewCount < maxRenewals` (`BR-06`), tăng `renewCount` và cộng `extraDays` vào `dueDate`. |
 | `BorrowTransaction` | `rejectRenewal(librarianId, reason)` | Thủ thư từ chối khi `renewalRequestStatus === PENDING`; chuyển `renewalRequestStatus` sang `REJECTED`. |
 | `BorrowTransaction` | `markOverdue(now)` | Chỉ chuyển `Borrowed` sang `Overdue` khi `now > dueDate`. |
 | `BorrowTransaction` | `markLost()` | Chuyển `Borrowed` hoặc `Overdue` sang `Lost` khi xác nhận toàn bộ giao dịch bị mất. |
 
-### 3.2. Đánh giá 5 Nguyên lý SOLID
+### 3.2. Đánh giá 5 nguyên lý SOLID
 
-| Nguyên lý | Hiện trạng Codebase | Cách áp dụng trong Thiết kế Mục tiêu |
+| Nguyên lý | Nền tảng ban đầu | Cách áp dụng hiện tại |
 | --- | --- | --- |
-| **S**ingle Responsibility (SRP) | `LoansService` (`loans.service.ts`) tập trung cả DTO serialization, truy vấn Prisma, giao dịch CSDL và phát sự kiện trong cùng một service. | `BorrowingController` chỉ nhận HTTP, guard RBAC và validate DTO; Domain Entities giữ luật chuyển trạng thái; `BorrowingService` điều phối use case; Repository Adapters lo truy vấn Prisma; Event Listeners xử lý ghi `Notification` và `AuditLog`. |
-| **O**pen/Closed (OCP) | `BorrowingPolicyFactory` định nghĩa cứng 3 lớp chiến lược theo `ReaderType`. Thay đổi hạn mức phải sửa code TS và deploy lại. | `IBorrowPolicyStrategy` kết hợp `ConfigurableBorrowPolicyStrategy` đọc `LibraryPolicy` theo `BorrowerPolicyGroup`. Khi mở rộng thêm nhóm đối tượng mới hoặc luật kiểm tra riêng (ví dụ chính sách mượn mùa hè), chỉ cần thêm cấu hình hoặc cài đặt `IBorrowPolicyStrategy` mới mà không sửa `BorrowingService`. |
-| **L**iskov Substitution (LSP) | Các lớp `IFineCalculationStrategy` và `ILoanState` tuân thủ LSP khi không đòi kiểm tra `instanceof`. | `Student` và `Teacher` đều thực thi đầy đủ hợp đồng `IBorrowerProfile` (`getPolicyGroup()`, `canBorrow()`, `getCardNumber()`). `BorrowingService` và `IBorrowPolicyStrategy` xử lý đồng nhất qua `IBorrowerProfile` mà không cần rẽ nhánh theo kiểu cụ thể. |
-| **I**nterface Segregation (ISP) | `repository.interface.ts` đã tách `IReadRepository` và `IWriteRepository`, nhưng `IBookRepository` gom chung tìm kiếm, chi tiết và cập nhật hàng loạt; nhiều module chưa dùng port interface riêng. | Tách nhỏ các Repository Port theo đúng nhu cầu từng Aggregate: `IBookCatalogRepository`, `IBookCopyRepository`, `IBorrowRequestRepository`, `IBorrowTransactionRepository`, `IPolicyRepository`, `IAcademicRepository`. Service chỉ phụ thuộc đúng port nó sử dụng. |
-| **D**ependency Inversion (DIP) | `IBookRepository` import kiểu `Book`, `Prisma` từ `@prisma/client`; `LoansService` và `PortalService` inject thẳng `PrismaService`. | Toàn bộ Domain Entities, Value Objects, Enums, `IBorrowPolicyStrategy` và 6 Repository Ports nằm ở tầng Domain bằng TypeScript thuần, **0 import từ `@nestjs/*` hoặc `@prisma/client`**. Tầng Infrastructure (`PrismaBorrowTransactionRepository`, ...) hiện thực các port này và ánh xạ dữ liệu ORM sang Domain Entity. |
+| Single Responsibility (SRP) | `LoansService` (`loans.service.ts`) gộp DTO serialization, truy vấn Prisma, transaction CSDL và phát sự kiện. | `BorrowingController` nhận HTTP, kiểm tra RBAC và validate DTO; Domain Entities giữ luật chuyển trạng thái; `BorrowingService` điều phối use case; Repository Adapters lo truy vấn Prisma; Event Listeners ghi `Notification` và `AuditLog`. |
+| Open/Closed (OCP) | `BorrowingPolicyFactory` gắn cứng 3 lớp chiến lược theo `ReaderType`. | `IBorrowPolicyStrategy` kết hợp `ConfigurableBorrowPolicyStrategy` đọc `LibraryPolicy` theo `BorrowerPolicyGroup` (`STUDENT`, `TEACHER`). Thêm nhóm đối tượng mới hoặc luật kiểm tra mới chỉ cần mở rộng cấu hình hoặc Strategy mới mà không sửa `BorrowingService`. |
+| Liskov Substitution (LSP) | Các lớp `IFineCalculationStrategy` và `ILoanState` tuân thủ hợp đồng cha. | `Student` và `Teacher` đều cài đặt đầy đủ `IBorrowerProfile` (`getPolicyGroup()`, `canBorrow()`, `getCardNumber()`). `BorrowingService` và `IBorrowPolicyStrategy` làm việc đồng nhất qua interface mà không cần `instanceof`. |
+| Interface Segregation (ISP) | `IBookRepository` gộp tìm kiếm, chi tiết và cập nhật hàng loạt; nhiều module chưa có port riêng. | Tách 7 Repository Port theo từng Aggregate (`IUserRepository`, `IAcademicRepository`, `IBookCatalogRepository`, `IBookCopyRepository`, `IBorrowRequestRepository`, `IBorrowTransactionRepository`, `IPolicyRepository`) cộng `IUnitOfWork`. |
+| Dependency Inversion (DIP) | `IBookRepository` import kiểu Prisma; `LoansService` và `PortalService` inject thẳng `PrismaService`. | Domain Entities, Value Objects, Enums, `IBorrowPolicyStrategy` và Repository Ports viết bằng TypeScript thuần ở `core/domain/` (0 import `@nestjs/*` hoặc `@prisma/client`). Tầng Data Access hiện thực các port này. |
 
-### 3.3. Lựa chọn Design Patterns và Chống Over-Engineering
+### 3.3. Năm Design Patterns được dùng và lý do bỏ phần thừa
 
-Thiết kế giữ lại đúng 5 pattern giải quyết trực tiếp yêu cầu biến thiên và ranh giới kiến trúc của bài toán thư viện trường học:
+Hệ thống áp dụng đúng 5 pattern phục vụ cho phần nghiệp vụ biến thiên và ranh giới tầng:
 
-1. **Repository Pattern**: Che giấu Prisma ORM phía sau các port nhỏ (`IBookCatalogRepository`, `IBookCopyRepository`, `IBorrowRequestRepository`, `IBorrowTransactionRepository`, `IPolicyRepository`, `IAcademicRepository`), giúp unit test toàn bộ nghiệp vụ mượn trả bằng in-memory mock mà không cần kết nối NeonDB.
-2. **Dependency Injection**: Tận dụng IoC container của NestJS để tiêm các concrete repository và strategy thông qua interface/token ở Composition Root (`*.module.ts`), giữ tầng Domain không phụ thuộc framework.
-3. **Strategy Pattern**: Dùng `IBorrowPolicyStrategy` (`ConfigurableBorrowPolicyStrategy`) để áp dụng quy tắc động từ bảng `LibraryPolicy` cho từng `BorrowerPolicyGroup` (`STUDENT`, `TEACHER`), tránh rải `if/else` kiểm tra hạn mức và số ngày gia hạn trong `BorrowingService`.
-4. **Factory Pattern**: Giữ `DomainIdFactory` để sinh đồng nhất mã nghiệp vụ (`BK-*`, `CP-*`, `BR-*`, `BT-*`, `NT-*`, `AL-*`) và số thẻ `LibraryCardNumber`.
-5. **Observer / Domain Events**: Khi `BorrowRequest` được duyệt/từ chối, `BorrowTransaction` được tạo/trả/gia hạn hoặc phát hiện quá hạn, `BorrowingService` phát sự kiện qua `DomainEventPublisher` để `NotificationEventListener` tạo `Notification` (`FR-06.1`) và `AuditLogEventListener` ghi `AuditLog` (`BR-10`).
+1. Repository Pattern: che giấu Prisma ORM phía sau các port (`IBookCatalogRepository`, `IBookCopyRepository`, `IBorrowRequestRepository`, `IBorrowTransactionRepository`, `IPolicyRepository`, `IAcademicRepository`, `IUserRepository`), giúp unit test nghiệp vụ mượn trả bằng in-memory mock không cần NeonDB.
+2. Dependency Injection: dùng IoC container của NestJS tiêm concrete repository và strategy qua Symbol token ở `*.module.ts`.
+3. Strategy Pattern: `IBorrowPolicyStrategy` (`ConfigurableBorrowPolicyStrategy`) đọc quy tắc từ `LibraryPolicy` theo `BorrowerPolicyGroup` (`STUDENT`, `TEACHER`), tránh rải `if/else` hạn mức trong `BorrowingService`.
+4. Factory Pattern: `DomainIdFactory` sinh mã nghiệp vụ (`BK-*`, `CP-*`, `BR-*`, `BT-*`, `NT-*`, `AL-*`) và số thẻ `LibraryCardNumber`.
+5. Observer / Domain Events: sau khi `BorrowRequest` được duyệt/từ chối hoặc `BorrowTransaction` phát sinh/trả/gia hạn/quá hạn, `BorrowingService` phát sự kiện để `NotificationEventListener` tạo `Notification` (`FR-06.1`) và `AuditLogEventListener` ghi `AuditLog` (`BR-10`).
 
-Các pattern cố ý **không** đưa vào để tránh phình kiến trúc không cần thiết:
+Các pattern không đưa vào để tránh dư thừa gồm `AbstractFactory` (chỉ có một backend persistence là Prisma + PostgreSQL), `BaseRepository<T>`/`BaseService<T>` generic (mỗi aggregate cần truy vấn khóa giao dịch riêng như `SKIP LOCKED` hoặc đếm bản sao trống), và tách `State` class rời bên ngoài khi Entity đã tự đóng gói phương thức chuyển trạng thái.
 
-- **Không dùng `AbstractFactory`**: Hệ thống chỉ dùng một bộ persistence (Prisma + PostgreSQL) và một nhóm thực thể cố định; thêm `AbstractFactory` chỉ tạo thêm lớp trung gian không có biến thể thay thế.
-- **Không dùng `BaseRepository<T>` hay `BaseService<T>` generic dùng chung**: Mỗi aggregate có truy vấn và khóa giao dịch đặc thù (ví dụ `IBookCopyRepository` cần đếm bản `Available` theo đầu sách, `IBorrowTransactionRepository` cần kiểm tra bản sao chưa trả trong transaction). Ép qua lớp cha generic khiến mọi lớp con phải gánh phương thức CRUD thừa hoặc ép kiểu phức tạp.
-- **Không tách `State` class rời bên ngoài Entity**: Do `BookCopy`, `BorrowRequest` và `BorrowTransaction` đã đóng gói phương thức chuyển trạng thái trực tiếp trên chính thực thể, việc giữ thêm các lớp `ILoanState` / `IBookState` tách rời như codebase cũ sẽ lặp lại mô hình anemic domain.
-
----
-
-## 4. Biểu đồ Lớp Chi tiết (Mermaid Class Diagrams)
+## 4. Biểu đồ lớp chi tiết (Mermaid Class Diagrams)
 
 ### 4.1. Diagram 1: Core Domain Model & Entity Class Diagram
 
-Mô tả cấu trúc tĩnh của tầng Domain thuần TypeScript: các Domain Entities cùng phương thức bảo vệ bất biến, Value Objects, Enums, giao diện `IBorrowerProfile` và quan hệ cấu thành / kết tập / liên kết.
+Sơ đồ cấu trúc tĩnh tầng Domain thuần TypeScript gồm các Domain Entities, phương thức bảo vệ bất biến, Value Objects, Enums, `IBorrowerProfile` và quan hệ giữa chúng.
 
 ```mermaid
 classDiagram
@@ -432,7 +422,7 @@ classDiagram
 
 ### 4.2. Diagram 2: Application & Layered OOD Class Diagram
 
-Mô tả cách phân tách phụ thuộc giữa tầng Presentation/API (`BorrowingController`), tầng Application (`BorrowingService`), tầng Domain thuần TypeScript (Repository Ports, `IBorrowPolicyStrategy`, `DomainIdFactory`, `DomainEventPublisher`) và tầng Infrastructure (`Prisma*Repository` và các Event Listeners).
+Sơ đồ phân tách phụ thuộc giữa `BorrowingController` (Presentation), `BorrowingService` (Application), tầng Domain thuần TypeScript (Repository Ports, `IBorrowPolicyStrategy`, `DomainIdFactory`, `DomainEventPublisher`) và tầng Infrastructure (`Prisma*Repository` cùng các Event Listeners).
 
 ```mermaid
 classDiagram
