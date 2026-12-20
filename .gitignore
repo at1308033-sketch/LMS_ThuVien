@@ -32,3 +32,8 @@ GEMINI.md
 CLAUDE.mdvscode
 .agents/
 AGENTS.md
+
+# Local document backups & Office lock files
+*-OLD.docx
+~$*.docx
+~$*.pptx
