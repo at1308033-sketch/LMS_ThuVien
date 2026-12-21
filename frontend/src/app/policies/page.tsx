@@ -58,7 +58,7 @@ export default function PoliciesPage() {
   return (
     <AppShell
       title="Cấu hình Chính sách Thư viện"
-      subtitle="Hạn mức mượn, số ngày mượn, gia hạn, giữ chỗ và tỷ lệ bồi thường theo đối tượng THPT (BR-08)"
+      subtitle="Hạn mức mượn, số ngày mượn, gia hạn, giữ chỗ và tỷ lệ bồi thường theo từng nhóm bạn đọc"
       requiredPermissions={['policy:manage']}
     >
       {loading ? (

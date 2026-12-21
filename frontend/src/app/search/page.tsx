@@ -68,8 +68,8 @@ export default function SearchCatalogPage() {
 
   return (
     <AppShell
-      title="Tra cứu danh mục sách THPT"
-      subtitle="Tìm kiếm theo nhan đề, tác giả, thể loại, khối lớp THPT khuyến nghị (10 - 12) và kiểm tra bản sao sẵn sàng"
+      title="Tra cứu danh mục sách"
+      subtitle="Tìm kiếm theo nhan đề, tác giả, thể loại, khối lớp khuyến nghị và kiểm tra số bản có sẵn"
       requiredPermissions={['catalog:read']}
     >
       <div className="space-y-6">
@@ -110,10 +110,10 @@ export default function SearchCatalogPage() {
             onChange={(e) => setGradeLevel(e.target.value)}
             className="input-field"
           >
-            <option value="">Tất cả khối THPT (10-12)</option>
+            <option value="">Tất cả khối lớp</option>
             {[10, 11, 12].map((g) => (
               <option key={g} value={g}>
-                Khối {g} THPT
+                Khối {g}
               </option>
             ))}
           </select>

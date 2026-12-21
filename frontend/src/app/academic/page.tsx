@@ -291,7 +291,7 @@ export default function AcademicManagementPage() {
                       <tr>
                         <th className="py-3 px-4">Mã HS &amp; Thẻ</th>
                         <th className="py-3 px-4">Họ tên &amp; Email</th>
-                        <th className="py-3 px-4">Lớp / Khối THPT</th>
+                        <th className="py-3 px-4">Lớp / Khối</th>
                         <th className="py-3 px-4">Trạng thái thẻ</th>
                         <th className="py-3 px-4">Thao tác</th>
                       </tr>
@@ -438,7 +438,7 @@ export default function AcademicManagementPage() {
                     />
                   </div>
                   <div>
-                    <label className="block text-xs font-semibold mb-1">Khối THPT (10 - 12)</label>
+                    <label className="block text-xs font-semibold mb-1">Khối lớp</label>
                     <select
                       value={newClassGrade}
                       onChange={(e) => setNewClassGrade(e.target.value)}
@@ -446,7 +446,7 @@ export default function AcademicManagementPage() {
                     >
                       {[10, 11, 12].map((g) => (
                         <option key={g} value={g}>
-                          Khối {g} THPT
+                          Khối {g}
                         </option>
                       ))}
                     </select>
@@ -461,7 +461,7 @@ export default function AcademicManagementPage() {
                     <thead className="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
                       <tr>
                         <th className="py-3 px-4">Lớp</th>
-                        <th className="py-3 px-4">Khối THPT</th>
+                        <th className="py-3 px-4">Khối lớp</th>
                         <th className="py-3 px-4">Năm học</th>
                         <th className="py-3 px-4">Sĩ số</th>
                       </tr>
@@ -472,7 +472,7 @@ export default function AcademicManagementPage() {
                           <td className="py-3 px-4 font-bold">{c.name}</td>
                           <td className="py-3 px-4">
                             <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border bg-sky-50 text-sky-700 border-sky-200">
-                              Khối {c.gradeLevel} THPT
+                              Khối {c.gradeLevel}
                             </span>
                           </td>
                           <td className="py-3 px-4 text-xs">{c.academicYear.name}</td>

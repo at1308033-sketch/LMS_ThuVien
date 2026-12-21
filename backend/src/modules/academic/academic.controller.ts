@@ -68,7 +68,7 @@ export class AcademicController {
 
   @Post('classes')
   @PermissionsRequired(Permissions.ACADEMIC_MANAGE)
-  @ApiOperation({ summary: 'Tạo lớp học mới (Khối 10, 11, 12 THPT)' })
+  @ApiOperation({ summary: 'Tạo lớp học THPT mới' })
   createClass(
     @Body() dto: CreateSchoolClassDto,
     @CurrentUser() actor: AuthenticatedUser,

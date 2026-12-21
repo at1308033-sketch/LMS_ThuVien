@@ -128,7 +128,7 @@ export function AppShell({
           </div>
           <div className="min-w-0">
             <p className="font-bold text-sm truncate">Thư viện THPT</p>
-            <p className="text-[11px] text-slate-400 truncate">Khối 10, 11 &amp; 12</p>
+            <p className="text-[11px] text-slate-400 truncate">Quản lý thư viện</p>
           </div>
         </div>
 

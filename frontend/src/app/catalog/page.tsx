@@ -270,7 +270,7 @@ export default function CatalogManagementPage() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Từ khối (10-12)</label>
+                  <label className="block text-xs font-semibold mb-1">Từ khối</label>
                   <input
                     type="number"
                     min={10}
@@ -281,7 +281,7 @@ export default function CatalogManagementPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold mb-1">Đến khối (10-12)</label>
+                  <label className="block text-xs font-semibold mb-1">Đến khối</label>
                   <input
                     type="number"
                     min={10}

@@ -1,7 +1,7 @@
 # Thiết kế cơ sở dữ liệu và sơ đồ ERD cho hệ thống quản lý thư viện THPT
 
 > [!NOTE]
-> Tài liệu thuộc giai đoạn thiết kế cơ sở dữ liệu trên NeonDB cho hệ thống quản lý thư viện Trường Trung học Phổ thông (THPT, Khối 10-12), dùng NeonDB PostgreSQL (Singapore, `sin1`) qua Prisma ORM 6. Thiết kế gồm 22 bảng và 10 enum chuẩn 3NF trong [schema.prisma](../../backend/prisma/schema.prisma), đồng bộ với [tài liệu yêu cầu và use case](../requirements/requirements-and-use-cases.md), [mô hình miền và biểu đồ lớp](../uml/domain-model-and-class-diagram.md) và [kiến trúc thành phần](../architecture/architecture-and-components.md).
+> Tài liệu thuộc giai đoạn thiết kế cơ sở dữ liệu cho hệ thống quản lý thư viện Trường Trung học Phổ thông (THPT), dùng PostgreSQL (NeonDB) qua Prisma ORM 6. Thiết kế gồm 22 bảng và 10 enum chuẩn 3NF trong [schema.prisma](../../backend/prisma/schema.prisma), đồng bộ với [tài liệu yêu cầu và use case](../requirements/requirements-and-use-cases.md), [mô hình miền và biểu đồ lớp](../uml/domain-model-and-class-diagram.md) và [kiến trúc thành phần](../architecture/architecture-and-components.md).
 
 ## 1. Chiến lược thiết kế cơ sở dữ liệu (PostgreSQL và NeonDB)
 
@@ -454,7 +454,7 @@ erDiagram
 | --- | --- | --- |
 | `books` | `idx_books_category_active (category_id) WHERE deleted_at IS NULL` | Lọc danh mục đầu sách theo thể loại trên cổng tra cứu (`FR-02.2`) |
 | `books` | `idx_books_title_trgm GIN (title gin_trgm_ops)` | Tìm kiếm gần đúng `ILIKE '%tu_khoa%'` theo nhan đề tiếng Việt khi danh mục tăng trưởng |
-| `books` | `idx_books_grade_range (recommended_grade_min, recommended_grade_max)` | Gợi ý/lọc đầu sách phù hợp từng khối THPT (10, 11, 12) |
+| `books` | `idx_books_grade_range (recommended_grade_min, recommended_grade_max)` | Gợi ý và lọc đầu sách phù hợp từng khối lớp |
 | `book_copies` | `idx_book_copies_book_status (book_id, status) WHERE deleted_at IS NULL` | Đếm số bản sao `AVAILABLE` theo từng đầu sách và khóa nhanh bản sao khả dụng khi duyệt mượn (`FR-03.2`) |
 | `borrow_requests` | `idx_borrow_requests_status_expires (status, hold_expires_at)` | Lọc hàng chờ `PENDING` cho thủ thư và quét các phiếu `APPROVED` quá hạn giữ chỗ |
 | `borrow_requests` | `idx_borrow_requests_requester (requester_user_id, status)` | Bạn đọc xem yêu cầu mượn của bản thân (`FR-04.1`) |
@@ -483,7 +483,7 @@ erDiagram
 
 ### 4.2. Giải thích các bảng bổ sung và quyết định chuyển đổi
 
-1. Thay thế các Strategy gắn cứng bằng `library_policies` (`BR-08`). Trước đây, `backend/src/core/strategies/borrowing-policy.strategy.ts` và `fine-calculation.strategy.ts` cố định hạn mức theo nhóm người đọc (`STUDENT`: 5 cuốn / 14 ngày; `LECTURER`: 10 cuốn / 30 ngày; `PUBLIC`: 3 cuốn / 7 ngày; `damageFeePerBook = 50000`). Do học sinh THPT (Khối 10-12) và giáo viên có định mức mượn khác nhau, bảng `library_policies` đọc cấu hình động từ NeonDB để quản trị viên điều chỉnh qua giao diện vào đầu năm học mà không phải sửa mã hay redeploy Vercel.
+1. Thay thế các Strategy gắn cứng bằng `library_policies` (`BR-08`). Trước đây, `backend/src/core/strategies/borrowing-policy.strategy.ts` và `fine-calculation.strategy.ts` cố định hạn mức theo nhóm người đọc (`STUDENT`: 5 cuốn / 14 ngày; `LECTURER`: 10 cuốn / 30 ngày; `PUBLIC`: 3 cuốn / 7 ngày; `damageFeePerBook = 50000`). Do học sinh THPT và giáo viên có định mức mượn khác nhau, bảng `library_policies` đọc cấu hình động từ NeonDB để quản trị viên điều chỉnh qua giao diện vào đầu năm học mà không phải sửa mã hay redeploy Vercel.
 2. Gộp `Supplier` vào bản sao theo ADR-0004. Hệ thống không tách module quản lý nhà cung cấp độc lập mà lưu trực tiếp hai cột `acquisition_source` và `acquired_at` trên `book_copies`, phù hợp với đặc thù trường THPT thường nhận sách từ sở/phòng GD&ĐT, ngân sách trường hoặc tài trợ. Khi chạy backfill từ lược đồ 10 bảng, `suppliers.name` được chép sang `book_copies.acquisition_source` để giữ lịch sử nguồn sách.
 3. Bổ sung khối học vụ và RBAC 4 tác nhân. Bốn bảng `academic_years`, `school_classes`, `students`, `teachers` cần thiết để thực thi `BR-02` (chặn mượn khi học sinh chưa xếp lớp thuộc năm học hiện hành hoặc đã rời trường sau Khối 12), còn `roles`, `permissions`, `user_roles`, `role_permissions` bảo đảm `BR-09` (tách biệt cổng tự phục vụ của Học sinh THPT và Giáo viên khỏi các API quản trị và nghiệp vụ Thủ thư).
 

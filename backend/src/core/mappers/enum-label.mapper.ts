@@ -35,6 +35,6 @@ export const RENEWAL_STATUS_LABELS: Record<string, string> = {
 };
 
 export const POLICY_GROUP_LABELS: Record<string, string> = {
-  STUDENT: 'Học sinh THPT (Khối 10-12)',
+  STUDENT: 'Học sinh THPT',
   TEACHER: 'Giáo viên THPT',
 };

@@ -1,15 +1,15 @@
 # Mô hình miền nghiệp vụ và thiết kế lớp (OOA / OOD): Hệ thống quản lý thư viện trường THPT
 
 > [!NOTE]
-> Tài liệu thuộc Giai đoạn 2 và 3 (Object-Oriented Analysis & Design) của High School Library Management System (Trường THPT Khối 10-12), đồng bộ với [Tài liệu Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md) và mã nguồn tại `backend/src/core/domain/`.
+> Tài liệu thuộc Giai đoạn 2 và 3 (Object-Oriented Analysis & Design) của High School Library Management System (Trường THPT), đồng bộ với [Tài liệu Yêu cầu & Use Case](../requirements/requirements-and-use-cases.md) và mã nguồn tại `backend/src/core/domain/`.
 
 ## 1. Đối chiếu kiến trúc ban đầu và mô hình miền THPT
 
-Từ thiết kế ban đầu cho thư viện đại học/công cộng, mô hình miền được chuẩn hóa cho Trường THPT (Khối 10, 11, 12):
+Từ thiết kế ban đầu cho thư viện đại học/công cộng, mô hình miền được chuẩn hóa cho Trường THPT:
 
 | Khía cạnh | Nền tảng ban đầu | Thiết kế hiện hành (Trường THPT) |
 | --- | --- | --- |
-| Lược đồ dữ liệu | 10 bảng Prisma (`User`, `Supplier`, `Book` gộp bản sao vật lý, `Reader`, `Loan`, `Fine`), chưa có năm học và lớp. | 22 bảng, 10 enum chuẩn 3NF: tách danh mục (`Book`, `Author`, `Publisher`, `Category`) khỏi từng bản sao (`BookCopy`), bổ sung tổ chức học vụ THPT (`AcademicYear`, `SchoolClass` Khối 10-12, `Student`, `Teacher`). |
+| Lược đồ dữ liệu | 10 bảng Prisma (`User`, `Supplier`, `Book` gộp bản sao vật lý, `Reader`, `Loan`, `Fine`), chưa có năm học và lớp. | 22 bảng, 10 enum chuẩn 3NF: tách danh mục (`Book`, `Author`, `Publisher`, `Category`) khỏi từng bản sao (`BookCopy`), bổ sung tổ chức học vụ THPT (`AcademicYear`, `SchoolClass`, `Student`, `Teacher`). |
 | Tính đóng gói của Entity | Quy tắc nằm ở service hoặc lớp `State` tách rời. | Domain Entities (`BookCopyEntity`, `BorrowRequestEntity`, `BorrowTransactionEntity`, `SchoolClassEntity`) đóng gói trực tiếp chuyển trạng thái và bất biến (`BR-01`..`BR-10`). |
 | Độc lập tầng miền (DIP) | `IBookRepository` import kiểu `@prisma/client`; nhiều service gọi trực tiếp `PrismaService`. | Domain Entities, Value Objects, Enums và Repository Ports viết bằng TypeScript thuần, không import `@nestjs/*` hay `@prisma/client`. |
 | Chính sách mượn trả | Hardcode theo `STUDENT`, `LECTURER`, `PUBLIC`. | `LibraryPolicy` lưu cấu hình động trong CSDL theo 2 nhóm THPT (`STUDENT`, `TEACHER`), đánh giá qua `IBorrowPolicyStrategy`. |
@@ -62,10 +62,10 @@ Từ thiết kế ban đầu cho thư viện đại học/công cộng, mô hìn
 `Student` và `Teacher` liên kết với `User` qua Composition/Association (`User "1" --> "0..1" Student`, `User "1" --> "0..1" Teacher`) và không tạo lớp cha chung như `BasePerson` hay `BasePersonService`:
 
 1. Tách xác thực khỏi hồ sơ học vụ: `User` quản lý đăng nhập, mật khẩu, khóa tài khoản và RBAC (`Administrator` và `Librarian` cũng là `User` nhưng không cần hồ sơ học sinh/giáo viên). Nếu cho `Student` và `Teacher` kế thừa `User`, mọi thay đổi ở lớp bảo mật sẽ kéo theo bảng học vụ.
-2. Thuộc tính và vòng đời khác nhau: `Student` gắn với `SchoolClass` và `AcademicYear` (thay đổi theo từng năm học từ Khối 10 đến 12), còn `Teacher` gắn với mã giáo viên và tổ bộ môn. Dùng Composition cho phép tạo hồ sơ học sinh/lớp học trước rồi liên kết tài khoản sau mà không phải ghép vào một bảng cha cồng kềnh.
+2. Thuộc tính và vòng đời khác nhau: `Student` gắn với `SchoolClass` và `AcademicYear` (thay đổi theo từng năm học), còn `Teacher` gắn với mã giáo viên và tổ bộ môn. Dùng Composition cho phép tạo hồ sơ học sinh/lớp học trước rồi liên kết tài khoản sau mà không phải ghép vào một bảng cha cồng kềnh.
 3. Tránh `BasePersonService` dư thừa: quản lý lớp/học sinh (`AcademicService`) và kiểm tra điều kiện mượn sách khác nhau về nghiệp vụ, nếu gom chung sẽ phát sinh các nhánh `if (type === 'STUDENT')`.
 4. Đa hình gọn qua `IBorrowerProfile`: `BorrowingService` kiểm tra tư cách mượn của học sinh và giáo viên qua giao diện chung `IBorrowerProfile`:
-   - `getPolicyGroup(): BorrowerPolicyGroup`: `Student` trả về `BorrowerPolicyGroup.STUDENT` (áp dụng thống nhất cho Khối 10-12 THPT); `Teacher` trả về `BorrowerPolicyGroup.TEACHER`.
+   - `getPolicyGroup(): BorrowerPolicyGroup`: `Student` trả về `BorrowerPolicyGroup.STUDENT` (áp dụng chung cho học sinh THPT); `Teacher` trả về `BorrowerPolicyGroup.TEACHER`.
    - `canBorrow(): boolean`: kiểm tra điều kiện hồ sơ theo `BR-02` (`Student` phải thuộc `SchoolClass` trong `AcademicYear` đang hoạt động và có thẻ `ACTIVE`).
    - `getCardNumber(): LibraryCardNumber`: trả về số thẻ thư viện của người mượn.
 

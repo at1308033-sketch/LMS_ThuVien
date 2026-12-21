@@ -37,10 +37,8 @@ export function configureNestApp(app: INestApplication): void {
   );
 
   const swaggerConfig = new DocumentBuilder()
-    .setTitle('High School Library Management API (THPT)')
-    .setDescription(
-      'Hệ thống Quản lý Thư viện Trường Trung học Phổ thông (NestJS + Prisma + NeonDB)',
-    )
+    .setTitle('High School Library Management API')
+    .setDescription('Hệ thống Quản lý Thư viện Trường Trung học Phổ thông')
     .setVersion('2.0')
     .addBearerAuth()
     .build();
