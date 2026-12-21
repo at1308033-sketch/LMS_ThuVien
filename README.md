@@ -5,15 +5,15 @@
 ![Prisma](https://img.shields.io/badge/ORM-Prisma%206%20%7C%20NeonDB%20PostgreSQL-2D3748?style=flat-square&logo=prisma)
 ![Vercel](https://img.shields.io/badge/Deploy-Vercel%20(sin1%20Singapore)-000000?style=flat-square&logo=vercel)
 ![Jest](https://img.shields.io/badge/Tests-8%2F8%20Suites%20%7C%2023%2F23%20PASS-16A34A?style=flat-square&logo=jest)
-![Scope](https://img.shields.io/badge/Scope-THPT%20(Kh%E1%BB%91i%2010%2C%2011%2C%2012)-2563EB?style=flat-square)
+![Scope](https://img.shields.io/badge/Scope-THPT-2563EB?style=flat-square)
 
-Đồ án môn học Thiết kế phần mềm hướng đối tượng (OOAD / OOP). Hệ thống quản lý thư viện cho trường trung học phổ thông (THPT, Khối 10, 11, 12), viết theo kiến trúc Modular Monolith phân 4 tầng với `backend/` (NestJS 11, Prisma 6, NeonDB PostgreSQL) và `frontend/` (Next.js 15 App Router, Tailwind CSS 3.4).
+Đồ án môn học Thiết kế phần mềm hướng đối tượng (OOAD / OOP). Hệ thống quản lý thư viện cho trường trung học phổ thông (THPT), viết theo kiến trúc Modular Monolith phân 4 tầng với `backend/` (NestJS 11, Prisma 6, PostgreSQL) và `frontend/` (Next.js 15 App Router, Tailwind CSS 3.4).
 
 ## Mục lục
 
 - [1. Tổng quan hệ thống và 4 vai trò RBAC](#1-tổng-quan-hệ-thống-và-4-vai-trò-rbac)
 - [2. Kiến trúc phân lớp, thành phần và triển khai](#2-kiến-trúc-phân-lớp-thành-phần-và-triển-khai)
-- [3. Thiết kế hướng đối tượng (Pure OOP, SOLID và Design Patterns)](#3-thiết-kế-hướng-đối-tượng-pure-oop-solid-và-design-patterns)
+- [3. Thiết kế hướng đối tượng (OOP, SOLID và Design Patterns)](#3-thiết-kế-hướng-đối-tượng-oop-solid-và-design-patterns)
 - [4. Vòng đời trạng thái và sơ đồ tuần tự](#4-vòng-đời-trạng-thái-và-sơ-đồ-tuần-tự)
 - [5. Thiết kế cơ sở dữ liệu 3NF và sơ đồ ERD](#5-thiết-kế-cơ-sở-dữ-liệu-3nf-và-sơ-đồ-erd)
 - [6. Giao diện hệ thống thực tế](#6-giao-diện-hệ-thống-thực-tế)
@@ -27,10 +27,10 @@ Hệ thống phục vụ nghiệp vụ thư viện nội bộ trường THPT cho
 
 | Tác nhân (Actor) | Vai trò trong trường THPT | Chức năng chính | Ràng buộc bảo vệ |
 | --- | --- | --- | --- |
-| Administrator (`ADMIN`) | Quản trị viên | Quản lý tài khoản và ma trận phân quyền RBAC (`/users`), quản lý năm học và lớp THPT Khối 10-12 (`/academic`), tạo hoặc import học sinh theo lớp, quản lý giáo viên, cấu hình chính sách mượn trả (`/policies`), xem báo cáo và `AuditLog`. | Không mở tự đăng ký công khai; chỉ Admin được khóa/mở tài khoản, sửa chính sách và đọc `audit:read`. |
+| Administrator (`ADMIN`) | Quản trị viên | Quản lý tài khoản và ma trận phân quyền RBAC (`/users`), quản lý năm học và lớp THPT (`/academic`), tạo hoặc import học sinh theo lớp, quản lý giáo viên, cấu hình chính sách mượn trả (`/policies`), xem báo cáo và `AuditLog`. | Không mở tự đăng ký công khai; chỉ Admin được khóa/mở tài khoản, sửa chính sách và đọc `audit:read`. |
 | Librarian (`LIBRARIAN`) | Thủ thư | Quản lý đầu sách (`Book`, `Author`, `Publisher`, `Category` tại `/catalog`), quản lý từng bản sao vật lý (`BookCopy` tại `/inventory`), duyệt/từ chối yêu cầu giữ chỗ (`/borrow-requests`), giao sách, xác nhận trả từng cuốn, duyệt gia hạn 2 bước, quét quá hạn và ghi nhận hỏng/mất (`/circulation`). | Tách đầu sách khỏi bản sao vật lý; dùng khóa hàng bi quan chống giao trùng cùng bản sao. |
 | Teacher (`TEACHER`) | Giáo viên | Đăng nhập cổng giáo viên (`/portal/teacher`), tra cứu tài liệu giảng dạy (`/search`), gửi/hủy yêu cầu mượn, theo dõi sách đang giữ và gửi đề nghị gia hạn chờ thủ thư duyệt. | Áp dụng hạn mức riêng cho nhóm `TEACHER` (mặc định 8 cuốn, 30 ngày, tối đa 2 lần gia hạn). Bị chặn `403` khỏi API quản trị. |
-| Student (`STUDENT`) | Học sinh THPT (Khối 10, 11, 12) | Đăng nhập cổng học sinh (`/portal/student`), tra cứu sách theo nhan đề, tác giả, thể loại, khối khuyến nghị `10..12` (`/search`), gửi/hủy yêu cầu khi còn `PENDING`, theo dõi hạn trả và gửi yêu cầu gia hạn. | Học sinh phải thuộc một `SchoolClass` (Khối `10..12`) nằm trong `AcademicYear` đang mở (`isActive = true`) và có thẻ `ACTIVE`. |
+| Student (`STUDENT`) | Học sinh THPT | Đăng nhập cổng học sinh (`/portal/student`), tra cứu sách theo nhan đề, tác giả, thể loại, khối lớp (`/search`), gửi/hủy yêu cầu khi còn `PENDING`, theo dõi hạn trả và gửi yêu cầu gia hạn. | Học sinh phải thuộc một `SchoolClass` nằm trong `AcademicYear` đang mở (`isActive = true`) và có thẻ `ACTIVE`. |
 
 ### Sơ đồ Use Case tổng quát
 
@@ -39,16 +39,16 @@ flowchart LR
     ADMIN(["Administrator"])
     LIB(["Librarian"])
     TEACH(["Teacher"])
-    STUD(["Student THPT (Khoi 10-12)"])
+    STUD(["Student THPT"])
 
     subgraph SYS["High School Library Management System (THPT)"]
         UC01(("UC-01: Dang nhap JWT & Ho so"))
         UC02(("UC-02: Quan ly User & RBAC"))
-        UC03(("UC-03: Nam hoc, Lop 10-12, HS & Import"))
+        UC03(("UC-03: Nam hoc, Lop hoc, HS & Import"))
         UC04(("UC-04: Cau hinh LibraryPolicy"))
         UC05(("UC-05: Quan ly Dau sach Book"))
         UC06(("UC-06: Quan ly Ban sao BookCopy"))
-        UC07(("UC-07: Tra cuu & Loc Khoi 10-12"))
+        UC07(("UC-07: Tra cuu & Loc theo khoi lop"))
         UC08(("UC-08: Gui / Huy BorrowRequest"))
         UC09(("UC-09: Duyet & Giu cho Ban sao"))
         UC10(("UC-10: Giao sach Checkout"))
@@ -93,21 +93,21 @@ Hệ thống dùng kiến trúc Modular Monolith 4 tầng theo nguyên tắc Dep
 
 ```mermaid
 flowchart TB
-    subgraph FE["Presentation Frontend (Next.js 15 App Router, Vercel sin1)"]
+    subgraph FE["Presentation Frontend (App Router)"]
         UI["4 Role Views (Admin, Librarian, Teacher, Student)"]
         CTX["AuthContext & ToastContext"]
         API["Centralized Axios Client (frontend/src/services/api.ts)"]
         UI --> CTX --> API
     end
 
-    subgraph BE_PRES["API Presentation Layer (NestJS 11)"]
+    subgraph BE_PRES["API Presentation Layer"]
         CTRL["10 Thin Feature Controllers + Swagger /api/docs"]
         GUARD["JwtAuthGuard + RolesGuard (@PermissionsRequired)"]
         VAL["Global ValidationPipe & Exception Filters"]
         API -->|HTTPS + Bearer JWT| GUARD --> VAL --> CTRL
     end
 
-    subgraph BE_BIZ["Application & Pure OOP Domain Core"]
+    subgraph BE_BIZ["Application & OOP Domain Core"]
         SVC["Use Case Services (Borrowing, Academic, Catalog, Inventory, Policy...)"]
         DOM["Pure TS Entities & VOs (Student, BookCopy, BorrowRequest, BorrowTransaction)"]
         STRAT["Policy Strategies (BorrowPolicyStrategy, ViolationPolicyStrategy)"]
@@ -118,11 +118,11 @@ flowchart TB
         SVC --> PORTS
     end
 
-    subgraph BE_DATA["Data Access & Infrastructure (NeonDB Singapore)"]
+    subgraph BE_DATA["Data Access & Infrastructure"]
         REPO["Prisma Repository Adapters + Mappers"]
         UOW["PrismaUnitOfWork (ACID $transaction + SKIP LOCKED)"]
         BUS["EventEmitter2 & Mailer (In-App + SMTP Notification, AuditLog)"]
-        DB[("NeonDB PostgreSQL sin1 (22 Tables, 10 Enums)")]
+        DB[("PostgreSQL NeonDB (22 Tables, 10 Enums)")]
         REPO -.->|implements| PORTS
         UOW -.->|implements| PORTS
         REPO --> DB
@@ -132,21 +132,21 @@ flowchart TB
     end
 ```
 
-### Kiến trúc triển khai trên Vercel sin1 và NeonDB Singapore
+### Kiến trúc triển khai
 
 ```mermaid
 flowchart LR
     CLIENT["Browser (Hoc sinh THPT, Giao vien, Thu thu, Admin)"]
-    V_FE["Vercel Frontend (sin1 Singapore) - Next.js 15 (22 Routes)"]
-    V_BE["Vercel Serverless API (sin1 Singapore) - NestJS 11 (backend/api/index.js)"]
-    NEON[("NeonDB Managed PostgreSQL (ap-southeast-1 Singapore)")]
+    V_FE["Vercel Frontend (sin1 Singapore) - Next.js (22 Routes)"]
+    V_BE["Vercel Serverless API (sin1 Singapore) - NestJS (backend/api/index.js)"]
+    NEON[("NeonDB PostgreSQL (ap-southeast-1 Singapore)")]
 
     CLIENT -->|HTTPS Web App| V_FE
     CLIENT -->|HTTPS REST API + Bearer JWT| V_BE
     V_BE -->|Pooled PgBouncer SSL| NEON
 ```
 
-## 3. Thiết kế hướng đối tượng (Pure OOP, SOLID và Design Patterns)
+## 3. Thiết kế hướng đối tượng (OOP, SOLID và Design Patterns)
 
 ### 3.1. Các thành phần trong `backend/src/core/domain/`
 
@@ -405,7 +405,7 @@ erDiagram
 
 ## 6. Giao diện hệ thống thực tế
 
-Các ảnh giao diện Next.js (`1440x900`) được chụp từ bản build production kết hợp dữ liệu mock API cho các màn hình THPT do máy local bị chặn kết nối cổng PostgreSQL 5432 tới NeonDB. Ảnh tài liệu OpenAPI Swagger (`/api/docs`) chụp trực tiếp từ backend NestJS chạy local.
+Các ảnh giao diện (1440x900) chụp từ bản build production với dữ liệu mẫu chuẩn hóa; riêng ảnh tài liệu API (`/api/docs`) chụp trực tiếp từ Swagger của Backend.
 
 ### 6.1. Đăng nhập 4 vai trò và tổng quan quản trị
 
@@ -415,7 +415,7 @@ Các ảnh giao diện Next.js (`1440x900`) được chụp từ bản build pro
 
 ### 6.2. Quản lý đầu sách (`Book`) và kho bản sao vật lý (`BookCopy`)
 
-| Danh mục đầu sách THPT (Khối 10-12) | Kho bản sao vật lý (`BookCopy`) |
+| Danh mục đầu sách THPT | Kho bản sao vật lý (`BookCopy`) |
 | :---: | :---: |
 | ![Quản lý đầu sách THPT](./docs/images/03-catalog.png) | ![Kho bản sao vật lý BookCopy](./docs/images/04-inventory.png) |
 
@@ -427,9 +427,9 @@ Các ảnh giao diện Next.js (`1440x900`) được chụp từ bản build pro
 
 ### 6.4. Học vụ THPT, chính sách mượn trả và phân quyền RBAC
 
-| Học vụ THPT (Năm học, Lớp 10-12, HS, GV) | Cấu hình chính sách (`STUDENT` và `TEACHER`) |
+| Học vụ THPT (Năm học, Lớp học, HS, GV) | Cấu hình chính sách (`STUDENT` và `TEACHER`) |
 | :---: | :---: |
-| ![Quản lý học vụ THPT Khối 10-12](./docs/images/07-academic.png) | ![Chính sách mượn trả THPT](./docs/images/08-policies.png) |
+| ![Quản lý học vụ THPT](./docs/images/07-academic.png) | ![Chính sách mượn trả THPT](./docs/images/08-policies.png) |
 
 | Quản lý tài khoản và ma trận RBAC | OpenAPI Swagger (`/api/docs`) |
 | :---: | :---: |
@@ -437,9 +437,9 @@ Các ảnh giao diện Next.js (`1440x900`) được chụp từ bản build pro
 
 ### 6.5. Cổng tự phục vụ học sinh THPT và tra cứu sách
 
-| Cổng thư viện học sinh THPT (Lớp 10A1) | Tra cứu và đặt mượn sách THPT (Khối 10-12) |
+| Cổng thư viện học sinh THPT (Lớp 10A1) | Tra cứu và đặt mượn sách THPT |
 | :---: | :---: |
-| ![Cổng thư viện học sinh THPT](./docs/images/10-portal-student.png) | ![Tra cứu và lọc sách THPT Khối 10-12](./docs/images/11-search-books.png) |
+| ![Cổng thư viện học sinh THPT](./docs/images/10-portal-student.png) | ![Tra cứu và lọc sách THPT](./docs/images/11-search-books.png) |
 
 ## 7. Cấu trúc mã nguồn và tài liệu thiết kế
 
@@ -447,14 +447,14 @@ Các ảnh giao diện Next.js (`1440x900`) được chụp từ bản build pro
 LMS_ThuVien/
 ├── README.md                               # Tài liệu tổng quan hệ thống
 ├── backend/
-│   ├── api/index.js                        # Vercel Serverless entrypoint (sin1)
+│   ├── api/index.js                        # Vercel Serverless entrypoint
 │   ├── prisma/
 │   │   ├── schema.prisma                   # Lược đồ 3NF (22 bảng, 10 enum THPT)
 │   │   ├── neon_thpt_migration.sql         # Script nâng cấp NeonDB từ bản trước lên THPT
 │   │   ├── neon_school_lms_migration.sql   # Script DDL khởi tạo/di trú sang 22 bảng THPT
 │   │   └── migrate-legacy-to-school-lms.ts # Script di trú dữ liệu cũ bằng CLI
 │   └── src/
-│       ├── core/domain/                    # Pure OOP: Entities, VOs, Strategies, Ports
+│       ├── core/domain/                    # OOP thuần: Entities, VOs, Strategies, Ports
 │       ├── core/factories/                 # DomainIdFactory (BK, CP, BR, BT, HS, GV, AL, NT)
 │       ├── core/events/                    # DomainEvents và EventListenersService
 │       ├── core/infrastructure/            # PrismaUnitOfWork (Transaction + SKIP LOCKED)
@@ -462,7 +462,7 @@ LMS_ThuVien/
 │                                           # inventory, borrowing, policy, notifications, reports, audit
 ├── frontend/
 │   └── src/
-│       ├── app/                            # 22 Next.js App Router pages cho 4 vai trò THPT
+│       ├── app/                            # 22 trang giao diện cho 4 vai trò THPT
 │       ├── components/                     # AppShell, StatusBadge, ConfirmModal, Pagination
 │       ├── context/                        # AuthContext, ToastContext
 │       ├── services/api.ts                 # Centralized Axios Client
@@ -479,10 +479,10 @@ Các file seed dữ liệu mẫu được cấu hình trong `.gitignore` và ch�
 | [`docs/requirements/requirements-and-use-cases.md`](./docs/requirements/requirements-and-use-cases.md) | Yêu cầu `FR-01`..`FR-07`, `BR-01`..`BR-10`, ma trận RBAC 4 tác nhân và Use Case Diagram THPT. |
 | [`docs/uml/domain-model-and-class-diagram.md`](./docs/uml/domain-model-and-class-diagram.md) | Mô hình OOA, Composition over Inheritance (`IBorrowerProfile`), phân tích SOLID, Design Patterns và Class Diagram. |
 | [`docs/uml/sequence-diagrams.md`](./docs/uml/sequence-diagrams.md) | 7 Mermaid Sequence Diagrams cho đăng nhập, tra cứu, gửi yêu cầu, duyệt giữ chỗ, giao, trả và gia hạn 2 bước. |
-| [`docs/database/database-design-and-erd.md`](./docs/database/database-design-and-erd.md) | Đặc tả 3NF (22 bảng, 10 enum), Partial Unique Index, chiến lược index NeonDB và quy trình di trú. |
+| [`docs/database/database-design-and-erd.md`](./docs/database/database-design-and-erd.md) | Đặc tả 3NF (22 bảng, 10 enum), Partial Unique Index, chiến lược index và quy trình di trú. |
 | [`docs/architecture/architecture-and-components.md`](./docs/architecture/architecture-and-components.md) | Kiến trúc 4 tầng DIP, Component Diagram, thiết kế UX 4 vai trò THPT và Deployment Diagram. |
-| [`docs/adr/0004-school-lms-domain-redesign.md`](./docs/adr/0004-school-lms-domain-redesign.md) | ADR ghi nhận quyết định tách 22 bảng, tinh giản Supplier, gia hạn 2 bước và thu gọn về THPT Khối 10-12. |
-| [`docs/guides/deployment-and-demo-guide.md`](./docs/guides/deployment-and-demo-guide.md) | Hướng dẫn biến môi trường Vercel `sin1`, thao tác Neon SQL Editor và kịch bản demo 5 phút. |
+| [`docs/adr/0004-school-lms-domain-redesign.md`](./docs/adr/0004-school-lms-domain-redesign.md) | ADR ghi nhận quyết định tách 22 bảng, tinh giản Supplier, gia hạn 2 bước và thu gọn phạm vi về THPT. |
+| [`docs/guides/deployment-and-demo-guide.md`](./docs/guides/deployment-and-demo-guide.md) | Hướng dẫn biến môi trường Vercel, thao tác Neon SQL Editor và kịch bản demo 5 phút. |
 | [`docs/qa/test-report.md`](./docs/qa/test-report.md) | Chi tiết kết quả 8 Jest suites, 23 kiểm thử và danh mục route Frontend. |
 
 ## 8. Kết quả kiểm thử và biên dịch
@@ -490,7 +490,7 @@ Các file seed dữ liệu mẫu được cấu hình trong `.gitignore` và ch�
 | Cổng kiểm tra | Lệnh thực thi | Kết quả | Chi tiết |
 | --- | --- | :---: | --- |
 | Prisma Schema | `cd backend; npx prisma validate` | PASS | Hợp lệ 22 bảng và 10 enum trong `prisma/schema.prisma`. |
-| Backend Build | `cd backend; npm run build` | PASS | Tạo Prisma Client v6.19.3 và biên dịch NestJS 11 (`nest build`). |
+| Backend Build | `cd backend; npm run build` | PASS | Tạo Prisma Client v6.19.3 và biên dịch NestJS (`nest build`). |
 | Jest Suites | `cd backend; npm test` | PASS | 8/8 suites, 23/23 tests pass (Factory, giới hạn khối `10..12`, máy trạng thái, chính sách `STUDENT`/`TEACHER`, khóa tài khoản, chống mượn khi quá hạn, gia hạn 2 bước, bulk import, Supertest RBAC `403`). |
 | Frontend Build | `cd frontend; npm run build` | PASS | Biên dịch 22 App Router routes (`Generating static pages (24/24)`), không lỗi ESLint hay TypeScript. |
 
@@ -498,7 +498,7 @@ Các file seed dữ liệu mẫu được cấu hình trong `.gitignore` và ch�
 
 ### 9.1. Nâng cấp NeonDB lên THPT qua Neon SQL Editor
 
-Nếu cơ sở dữ liệu NeonDB đang ở bản School LMS trước đó (còn `EducationLevel`, `PRIMARY_STUDENT`, `SECONDARY_STUDENT`), mở Neon Console -> SQL Editor, chạy [`backend/prisma/neon_thpt_migration.sql`](./backend/prisma/neon_thpt_migration.sql) để hợp nhất giao dịch sang chính sách `STUDENT`, cập nhật enum `PolicyTargetGroup` thành `('STUDENT', 'TEACHER')`, chuyển các lớp về Khối `10..12` và xóa cột `education_level`.
+Nếu cơ sở dữ liệu NeonDB đang ở bản School LMS trước đó (còn `EducationLevel`, `PRIMARY_STUDENT`, `SECONDARY_STUDENT`), mở Neon Console -> SQL Editor, chạy [`backend/prisma/neon_thpt_migration.sql`](./backend/prisma/neon_thpt_migration.sql) để hợp nhất giao dịch sang chính sách `STUDENT`, cập nhật enum `PolicyTargetGroup` thành `('STUDENT', 'TEACHER')`, chuẩn hóa lớp học thuộc bậc THPT (`10..12`) và xóa cột `education_level`.
 
 Nếu khởi tạo CSDL mới, chạy [`backend/prisma/neon_school_lms_migration.sql`](./backend/prisma/neon_school_lms_migration.sql) để tạo 22 bảng và 10 enum, sau đó nạp dữ liệu bằng script seed nội bộ trên máy local.
 
@@ -524,8 +524,8 @@ npm run dev
 
 | Vai trò | Email đăng nhập | Mật khẩu | Phạm vi kiểm thử |
 | --- | --- | --- | --- |
-| Quản trị viên (`ADMIN`) | `admin@schoollib.vn` | `admin123` | Học vụ (`/academic`), Import HS theo lớp 10-12, Chính sách (`/policies`), RBAC (`/users`), Audit Log |
+| Quản trị viên (`ADMIN`) | `admin@schoollib.vn` | `admin123` | Học vụ (`/academic`), Import HS theo lớp, Chính sách (`/policies`), RBAC (`/users`), Audit Log |
 | Thủ thư (`LIBRARIAN`) | `librarian@schoollib.vn` | `123456` | Đầu sách (`/catalog`), Kho bản sao (`/inventory`), Duyệt mượn (`/borrow-requests`), Quầy (`/circulation`) |
 | Giáo viên (`TEACHER`) | `teacher@schoollib.vn` | `123456` | Cổng giáo viên (`/portal/teacher`), Tra cứu học liệu, Gửi yêu cầu mượn và xin gia hạn |
-| Học sinh Lớp 10A1 (`STUDENT`) | `student.10a1@schoollib.vn` | `123456` | Cổng học sinh THPT (`/portal/student`), Lọc sách Khối 10-12 (`/search`), Đặt mượn và Gia hạn |
+| Học sinh Lớp 10A1 (`STUDENT`) | `student.10a1@schoollib.vn` | `123456` | Cổng học sinh THPT (`/portal/student`), Lọc sách theo khối (`/search`), Đặt mượn và Gia hạn |
 | Học sinh Lớp 12A1 (`STUDENT`) | `student.12a1@schoollib.vn` | `123456` | Tài khoản học sinh Khối 12 dùng kiểm thử trường hợp quá hạn và gia hạn |

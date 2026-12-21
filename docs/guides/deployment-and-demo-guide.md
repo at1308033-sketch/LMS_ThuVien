@@ -1,6 +1,6 @@
 # Hướng dẫn Cài đặt, Di trú NeonDB và Kịch bản Demo (THPT)
 
-Hướng dẫn thiết lập môi trường chạy cục bộ, nâng cấp hoặc khởi tạo NeonDB Singapore bằng SQL Editor, triển khai 2 project Vercel (`sin1`), và kịch bản trình diễn 4 vai trò khi bảo vệ đồ án Thiết kế Phần mềm Hướng Đối tượng (THPT Khối 10-12).
+Hướng dẫn thiết lập môi trường chạy cục bộ, nâng cấp hoặc khởi tạo NeonDB Singapore bằng SQL Editor, triển khai 2 project Vercel (`sin1`), và kịch bản trình diễn 4 vai trò khi bảo vệ đồ án Thiết kế Phần mềm Hướng Đối tượng trường THPT.
 
 ## 1. Biến Môi trường Cần Khai báo
 
@@ -42,12 +42,12 @@ npm run prisma:push
 
 Cả [`backend/vercel.json`](../../backend/vercel.json) và [`frontend/vercel.json`](../../frontend/vercel.json) đều cấu hình `"regions": ["sin1"]` để đặt Serverless Function tại Singapore cùng vùng với NeonDB:
 
-1. **Backend (`backend/`)**: Import repo trên Vercel, đặt Root Directory là `backend`, Framework Preset `Other`, cấu hình các biến môi trường ở Mục 1 và kiểm tra `/api/health`, `/api/docs`.
-2. **Frontend (`frontend/`)**: Import lại repo trên Vercel, đặt Root Directory là `frontend`, Framework Preset `Next.js`, cấu hình `NEXT_PUBLIC_API_BASE_URL`, sau đó cập nhật `FRONTEND_URL` ở Backend và Redeploy.
+1. Dự án Backend (`backend/`) cần import repo trên Vercel, đặt Root Directory là `backend`, Framework Preset `Other`, cấu hình các biến môi trường ở Mục 1 rồi kiểm tra `/api/health` và `/api/docs`.
+2. Dự án Frontend (`frontend/`) cần import lại repo trên Vercel, đặt Root Directory là `frontend`, Framework Preset `Next.js`, cấu hình `NEXT_PUBLIC_API_BASE_URL`, sau đó cập nhật `FRONTEND_URL` ở Backend và Redeploy.
 
 ## 4. Kịch bản Demo 5 Phút Cho Buổi Chấm Đồ Án
 
-1. **Đăng nhập & Học vụ THPT (`/academic`, `/policies`, `/users`)**: Đăng nhập Quản trị viên (`admin@schoollib.vn` / `admin123`), trình diễn cây Năm học `2025 - 2026` -> Lớp THPT (`10A1`, `11A1`, `12A1`) -> Import hàng loạt học sinh theo lớp; mở `/policies` xem chính sách tách 2 nhóm `STUDENT` (4 cuốn, 14 ngày) và `TEACHER` (8 cuốn, 30 ngày); mở `/users` xem ma trận RBAC 4 vai trò.
-2. **Danh mục & Kho Bản sao Vật lý (`/catalog`, `/inventory`)**: Đăng nhập Thủ thư (`librarian@schoollib.vn` / `123456`), trình diễn sự tách biệt giữa đầu sách `Book` (lọc theo Khối `10..12`) và từng cuốn vật lý `BookCopy` (`CP-NV12-001`..`CP-NV12-003`, tình trạng vật lý và 5 trạng thái riêng biệt).
-3. **Cổng Tự phục vụ Học sinh & Giáo viên (`/portal/student`, `/portal/teacher`, `/search`)**: Đăng nhập Học sinh THPT Lớp 10A1 (`student.10a1@schoollib.vn` / `123456`) và Giáo viên (`teacher@schoollib.vn` / `123456`), tra cứu theo khối 10-12, gửi yêu cầu mượn sách và gửi đề nghị gia hạn.
-4. **Duyệt giữ chỗ, Quầy giao/trả & Swagger (`/borrow-requests`, `/circulation`, `/api/docs`)**: Quay lại tài khoản Thủ thư để duyệt yêu cầu giữ chỗ bản sao (`SKIP LOCKED`), giao sách, duyệt gia hạn 2 bước, xác nhận trả sách (bao gồm tình huống hư hỏng/mất), quét quá hạn tự động (khóa quyền mượn mới cho tới khi trả sách quá hạn, không thu phạt tiền mặt theo ngày) và mở `/api/docs` xem OpenAPI Swagger.
+1. Đăng nhập và Học vụ THPT (`/academic`, `/policies`, `/users`): Đăng nhập Quản trị viên (`admin@schoollib.vn` / `admin123`), trình diễn cây Năm học `2025 - 2026` -> Lớp THPT (`10A1`, `11A1`, `12A1`) -> Import hàng loạt học sinh theo lớp; mở `/policies` xem chính sách tách 2 nhóm `STUDENT` (4 cuốn, 14 ngày) và `TEACHER` (8 cuốn, 30 ngày); mở `/users` xem ma trận RBAC 4 vai trò.
+2. Danh mục và Kho Bản sao Vật lý (`/catalog`, `/inventory`): Đăng nhập Thủ thư (`librarian@schoollib.vn` / `123456`), trình diễn sự tách biệt giữa đầu sách `Book` (lọc theo khối lớp) và từng cuốn vật lý `BookCopy` (`CP-NV12-001`..`CP-NV12-003`, tình trạng vật lý và 5 trạng thái riêng biệt).
+3. Cổng Tự phục vụ Học sinh và Giáo viên (`/portal/student`, `/portal/teacher`, `/search`): Đăng nhập Học sinh THPT Lớp 10A1 (`student.10a1@schoollib.vn` / `123456`) và Giáo viên (`teacher@schoollib.vn` / `123456`), tra cứu theo khối lớp, gửi yêu cầu mượn sách và gửi đề nghị gia hạn.
+4. Duyệt giữ chỗ, Quầy giao/trả và Swagger (`/borrow-requests`, `/circulation`, `/api/docs`): Quay lại tài khoản Thủ thư để duyệt yêu cầu giữ chỗ bản sao (`SKIP LOCKED`), giao sách, duyệt gia hạn 2 bước, xác nhận trả sách (bao gồm tình huống hư hỏng hoặc mất), quét quá hạn tự động (khóa quyền mượn mới cho tới khi trả sách quá hạn, không thu phạt tiền mặt theo ngày) và mở `/api/docs` xem tài liệu OpenAPI.

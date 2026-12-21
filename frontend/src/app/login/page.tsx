@@ -59,14 +59,14 @@ export default function LoginPage() {
           </h2>
           <p className="text-slate-300 text-sm leading-relaxed">
             Hỗ trợ 4 vai trò đăng nhập thống nhất: Quản trị viên cấu hình năm
-            học, lớp học Khối 10-12 và chính sách, Thủ thư vận hành từng bản sao
-            sách &amp; quầy mượn trả, Giáo viên và Học sinh THPT tra cứu, đặt
-            mượn và gia hạn trực tuyến.
+            học, lớp học và chính sách, Thủ thư vận hành từng bản sao sách &amp;
+            quầy mượn trả, Giáo viên và Học sinh tra cứu, đặt mượn và gia hạn
+            trực tuyến.
           </p>
         </div>
 
         <p className="relative text-xs text-slate-500">
-          High School Library Management System (THPT)
+          High School Library Management System
         </p>
       </div>
 

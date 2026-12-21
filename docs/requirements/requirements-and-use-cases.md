@@ -1,16 +1,16 @@
 # Phân tích yêu cầu và Use Case: Hệ thống quản lý thư viện trường THPT
 
 > [!NOTE]
-> Tài liệu thuộc Giai đoạn 1 (Requirement Analysis) cho High School Library Management System (THPT Khối 10, 11, 12), đồng bộ với mã nguồn tại `backend/` và `frontend/`.
+> Tài liệu thuộc Giai đoạn 1 (Requirement Analysis) cho High School Library Management System (THPT), đồng bộ với mã nguồn tại `backend/` và `frontend/`.
 
 ## 1. Đối chiếu nền tảng ban đầu và thiết kế trường THPT
 
-Từ nền tảng ban đầu (2 vai trò `ADMIN`, `LIBRARIAN` và bảng `Book` gộp đầu sách với bản sao vật lý), hệ thống được thiết kế lại cho trường THPT (Khối 10-12) trên 5 khía cạnh chính:
+Từ nền tảng ban đầu (2 vai trò `ADMIN`, `LIBRARIAN` và bảng `Book` gộp đầu sách với bản sao vật lý), hệ thống được thiết kế lại cho trường THPT trên 5 khía cạnh chính:
 
 | Khía cạnh | Nền tảng ban đầu | Thiết kế hiện hành (Trường THPT) |
 | --- | --- | --- |
-| Tác nhân (Actors) | `ADMIN`, `LIBRARIAN`; `Reader` đăng nhập đơn giản qua số thẻ | 4 Actor có tài khoản và RBAC riêng: `Administrator`, `Librarian`, `Teacher`, `Student` (Học sinh THPT Khối 10, 11, 12) |
-| Tổ chức học vụ | Chưa có lớp, khối, năm học | Có `AcademicYear`, `SchoolClass` (Khối `10..12`), `Student`, `Teacher` |
+| Tác nhân (Actors) | `ADMIN`, `LIBRARIAN`; `Reader` đăng nhập đơn giản qua số thẻ | 4 Actor có tài khoản và RBAC riêng: `Administrator`, `Librarian`, `Teacher`, `Student` (Học sinh THPT) |
+| Tổ chức học vụ | Chưa có lớp, khối, năm học | Có `AcademicYear`, `SchoolClass` (`gradeLevel` `10..12`), `Student`, `Teacher` |
 | Danh mục và bản sao | Bảng `Book` gộp thông tin đầu sách và từng bản sao vật lý | Tách `Book` (đầu sách), `Author`, `Publisher`, `Category`, `BookAuthor`, và `BookCopy` (từng bản sao có `copyCode`, trạng thái, tình trạng vật lý) |
 | Quy trình mượn trả | Dùng chung `Reservation` và `Loan` | Tách 3 vòng đời trạng thái: `BorrowRequest`, `BorrowTransaction`, `BookCopy` |
 | Chính sách và kiến trúc | Chính sách mượn/phạt hardcode trong Strategy | Chính sách lưu trong bảng cấu hình `LibraryPolicy` (`STUDENT` và `TEACHER`); Domain Entity và Repository Port viết bằng TypeScript thuần |
@@ -24,7 +24,7 @@ Mỗi tài khoản (`User`) gắn với một hoặc nhiều vai trò (`Role`) t
 1. Administrator (Quản trị viên): cấu hình hệ thống, quản lý tài khoản, vai trò, quyền, năm học, lớp học, hồ sơ học sinh/giáo viên/thủ thư, chính sách mượn trả, nhật ký `AuditLog` và báo cáo tổng quan.
 2. Librarian (Thủ thư): quản lý đầu sách (`Book`, `Author`, `Publisher`, `Category`), theo dõi từng bản sao (`BookCopy`), duyệt/từ chối `BorrowRequest`, giao sách (`BorrowTransaction`), xác nhận trả sách, duyệt gia hạn, theo dõi quá hạn, ghi nhận sách hỏng/mất và xem thống kê mượn trả.
 3. Teacher (Giáo viên): đăng nhập, cập nhật thông tin cá nhân, tra cứu sách và số bản sao khả dụng, gửi `BorrowRequest`, xem sách đang mượn, gửi yêu cầu gia hạn, xem lịch sử mượn trả và thông báo.
-4. Student (Học sinh THPT Khối 10-12): gắn với `SchoolClass` (`gradeLevel` 10, 11 hoặc 12) và `AcademicYear` đang hoạt động. Học sinh dùng cổng tự phục vụ (`/portal/student`, `/search`) để tra cứu theo nhan đề, tác giả, thể loại, khối khuyến nghị (10-12), gửi/hủy yêu cầu mượn, theo dõi hạn trả, gửi đề nghị gia hạn chờ thủ thư duyệt, xem lịch sử và nhận thông báo quá hạn. Học sinh không có quyền gọi các API quản trị hay nghiệp vụ thủ thư.
+4. Student (Học sinh THPT): gắn với `SchoolClass` (`gradeLevel` từ `10` đến `12`) và `AcademicYear` đang hoạt động. Học sinh dùng cổng tự phục vụ (`/portal/student`, `/search`) để tra cứu theo nhan đề, tác giả, thể loại, khối lớp khuyến nghị, gửi/hủy yêu cầu mượn, theo dõi hạn trả, gửi đề nghị gia hạn chờ thủ thư duyệt, xem lịch sử và nhận thông báo quá hạn. Học sinh không có quyền gọi các API quản trị hay nghiệp vụ thủ thư.
 
 ### 2.2. Ma trận quyền truy cập
 
@@ -69,7 +69,7 @@ Mỗi tài khoản (`User`) gắn với một hoặc nhiều vai trò (`Role`) t
 | | `FR-04.4` | Xác nhận trả sách (từng cuốn hoặc toàn bộ): cập nhật `BorrowItem`, tính lại trạng thái `BorrowTransaction` (`Returned`), chuyển `BookCopy` về `Available`, `Damaged` hoặc `Lost`. |
 | | `FR-04.5` | Gia hạn sách (`Renewal`): kiểm tra hạn mức số lần gia hạn theo chính sách cấu hình và điều kiện chưa quá hạn, chưa có người khác chờ giữ chỗ. |
 | | `FR-04.6` | Phát hiện và đánh dấu quá hạn (`Borrowed` -> `Overdue`), ghi nhận xử lý sách hỏng hoặc mất kèm biên bản/bồi thường theo cấu hình. |
-| Reader & Academic (`M5`) | `FR-05.1` | Quản lý Năm học (`AcademicYear`), Lớp học THPT (`SchoolClass` thuộc Khối 10, 11, 12). |
+| Reader & Academic (`M5`) | `FR-05.1` | Quản lý Năm học (`AcademicYear`) và Lớp học THPT (`SchoolClass`). |
 | | `FR-05.2` | Quản lý hồ sơ Học sinh (`Student`: mã HS, thẻ thư viện, lớp/niên khóa), Giáo viên (`Teacher`: mã GV, tổ bộ môn, thẻ thư viện) và lịch sử mượn trả. |
 | Notification (`M6`) | `FR-06.1` | Phát sinh thông báo tự động khi yêu cầu mượn được duyệt/từ chối, xác nhận giao sách, sắp đến hạn trả, quá hạn, xác nhận trả sách. |
 | | `FR-06.2` | Người dùng xem danh sách thông báo và đánh dấu đã đọc. |
@@ -96,7 +96,7 @@ Mỗi tài khoản (`User`) gắn với một hoặc nhiều vai trò (`Role`) t
 | Security | Băm mật khẩu bằng bcrypt/argon2; JWT thời hạn ngắn; RBAC kiểm tra kép (`JwtAuthGuard` và `PermissionGuard`); DTO validation (`class-validator`, `whitelist: true`); tham số hóa truy vấn ORM; giới hạn CORS; rate-limiting đăng nhập; không trả `passwordHash` hay stack trace ra response. |
 | Maintainability | TypeScript strict mode, hạn chế `any`; kiến trúc Layered + Modular Monolith; Domain Entity viết bằng TypeScript thuần, tách khỏi framework và ORM. |
 | Reliability | Xử lý lỗi tập trung (`DomainExceptionFilter` và `PrismaExceptionFilter`); dùng Database Transaction cho thao tác cập nhật chéo bảng; có unit test kiểm chứng Domain Entities, chuyển trạng thái và Business Rules. |
-| Usability | Giao diện full-width responsive cho desktop và tablet; tách giao diện theo 4 vai trò (Học sinh THPT lọc theo khối 10-12 và sách ôn thi; Giáo viên mượn tài liệu theo tổ bộ môn; Thủ thư/Admin tra cứu nhanh theo `copyCode`). |
+| Usability | Giao diện full-width responsive cho desktop và tablet; tách giao diện theo 4 vai trò (Học sinh lọc theo khối lớp và sách ôn thi; Giáo viên mượn tài liệu theo tổ bộ môn; Thủ thư/Admin tra cứu nhanh theo `copyCode`). |
 
 ## 6. Sơ đồ Use Case và danh sách Use Case
 
@@ -127,7 +127,7 @@ flowchart LR
     ADMIN(["Administrator"])
     LIB(["Librarian"])
     TEACH(["Teacher"])
-    STUD(["Student<br/>(THPT Khoi 10-12)"])
+    STUD(["Student<br/>(Hoc sinh THPT)"])
 
     subgraph SYS["He thong Quan ly Thu vien Truong hoc (School LMS)"]
         UC01(("UC-01: Dang nhap & Ho so"))

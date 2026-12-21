@@ -1,7 +1,7 @@
 # Đặc tả Use Cases và luồng nghiệp vụ - LMS Thư Viện
 
 > [!NOTE]
-> Tài liệu lưu lịch sử giai đoạn khởi thủy (3 vai trò cũ). Đặc tả chính thức cho hệ thống **Trường THPT (Khối 10-12, 4 vai trò RBAC)** vui lòng xem tại [requirements-and-use-cases.md](./requirements/requirements-and-use-cases.md) và [sequence-diagrams.md](./uml/sequence-diagrams.md).
+> Tài liệu lưu lịch sử giai đoạn khởi thủy (3 vai trò cũ). Đặc tả chính thức cho hệ thống **Trường THPT (4 vai trò RBAC)** vui lòng xem tại [requirements-and-use-cases.md](./requirements/requirements-and-use-cases.md) và [sequence-diagrams.md](./uml/sequence-diagrams.md).
 
 Phân tích tác nhân (Actors), ma trận phân quyền 3 tầng (`ADMIN`, `LIBRARIAN`, `READER`), sơ đồ Use Case, đặc tả chi tiết 11 Use Cases và các luồng nghiệp vụ chính của hệ thống LMS Thư Viện.
 

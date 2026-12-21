@@ -1,12 +1,12 @@
 # Sơ đồ tuần tự (UML Sequence Diagrams) cho hệ thống quản lý thư viện THPT
 
 > [!NOTE]
-> Tài liệu thuộc giai đoạn thiết kế hướng đối tượng (OOD) cho hệ thống quản lý thư viện THPT (Khối 10-12), đồng bộ với [tài liệu phân tích yêu cầu và use case](../requirements/requirements-and-use-cases.md).
+> Tài liệu thuộc giai đoạn thiết kế hướng đối tượng (OOD) cho hệ thống quản lý thư viện THPT, đồng bộ với [tài liệu phân tích yêu cầu và use case](../requirements/requirements-and-use-cases.md).
 > Các sơ đồ dưới đây bám sát kiến trúc phân lớp hướng đối tượng thực tế của hệ thống (`Controller -> Application Service -> Domain Entity / Strategy -> Repository Interface / Prisma Transaction Adapter -> EventBus`), tách biệt logic nghiệp vụ và Domain Entity khỏi `@prisma/client`.
 
 ## Quy ước chung
 
-Hệ thống gồm 4 tác nhân: `Administrator`, `Librarian`, `Teacher` và `Student` (học sinh THPT Khối 10, 11, 12). Ba vòng đời trạng thái được quản lý độc lập gồm `BorrowRequestStatus` (`Pending`, `Approved`, `Rejected`, `Cancelled`), `BorrowTransactionStatus` (`Borrowed`, `Returned`, `Overdue`, `Lost`) và `BookCopyStatus` (`Available`, `Reserved`, `Borrowed`, `Damaged`, `Lost`). Mọi thao tác chuyển trạng thái chéo thực thể (`UC-09`, `UC-10`, `UC-11`) chạy trong `UnitOfWork (Transaction)`, còn các tác vụ phụ trợ (`Notification` ở `UC-15` và `AuditLog` ở `BR-10`) được phát bất đồng bộ qua `EventEmitter` sau khi commit thành công.
+Hệ thống gồm 4 tác nhân: `Administrator`, `Librarian`, `Teacher` và `Student` (học sinh THPT). Ba vòng đời trạng thái được quản lý độc lập gồm `BorrowRequestStatus` (`Pending`, `Approved`, `Rejected`, `Cancelled`), `BorrowTransactionStatus` (`Borrowed`, `Returned`, `Overdue`, `Lost`) và `BookCopyStatus` (`Available`, `Reserved`, `Borrowed`, `Damaged`, `Lost`). Mọi thao tác chuyển trạng thái chéo thực thể (`UC-09`, `UC-10`, `UC-11`) chạy trong `UnitOfWork (Transaction)`, còn các tác vụ phụ trợ (`Notification` ở `UC-15` và `AuditLog` ở `BR-10`) được phát bất đồng bộ qua `EventEmitter` sau khi commit thành công.
 
 ## 1. Sequence 1 (`UC-01`): Đăng nhập và xác thực RBAC
 
@@ -93,7 +93,7 @@ sequenceDiagram
         CatalogService->>CatalogService: Anh xa sang CatalogBookDto (chi gom thong tin dau sach va availableCopyCount, loai bo ban ghi bao tri noi bo)
         CatalogService-->>CatalogController: PaginatedCatalogDto(items, total)
         CatalogController-->>CatalogUI: 200 OK (Danh sach dau sach va so ban sao Available)
-        CatalogUI-->>DocGia: Hien thi ket qua tra cuu (phan trang + bo loc khoi 10-12 THPT)
+        CatalogUI-->>DocGia: Hien thi ket qua tra cuu (phan trang + bo loc khoi lop)
     end
 ```
 

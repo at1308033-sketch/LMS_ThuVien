@@ -1,13 +1,13 @@
 # Kiến trúc phần mềm, thành phần hệ thống và lộ trình triển khai
 
 > [!NOTE]
-> Tài liệu đặc tả kiến trúc cho High School Library Management System (THPT Khối 10, 11, 12), đồng bộ với mã nguồn trong `backend/` và `frontend/`. Định hướng nghiệp vụ kế thừa từ [requirements-and-use-cases.md](../requirements/requirements-and-use-cases.md) và [OOAD_ARCHITECTURE.md](../OOAD_ARCHITECTURE.md).
+> Tài liệu đặc tả kiến trúc cho High School Library Management System (THPT), đồng bộ với mã nguồn trong `backend/` và `frontend/`. Định hướng nghiệp vụ kế thừa từ [requirements-and-use-cases.md](../requirements/requirements-and-use-cases.md) và [OOAD_ARCHITECTURE.md](../OOAD_ARCHITECTURE.md).
 
-## 1. Chiến lược kiến trúc: Modular Monolith, Layered Architecture và Pure OOP
+## 1. Chiến lược kiến trúc: Modular Monolith, phân lớp và hướng đối tượng
 
 ### 1.1. Tổng quan chuyển đổi sang trường THPT
 
-Hệ thống tách thành 2 ứng dụng độc lập (`backend/` dùng NestJS 11 + Prisma 6 và `frontend/` dùng Next.js 15 App Router), triển khai trên Dual Vercel (`sin1` Singapore) kết nối NeonDB. So với nền tảng ban đầu (13 module thư viện công cộng), bản hiện hành tập trung vào trường THPT (Khối 10-12) với 4 tác nhân (`Administrator`, `Librarian`, `Teacher`, `Student`), 10 bounded modules và 3 vòng đời trạng thái độc lập:
+Hệ thống tách thành 2 ứng dụng (`backend/` và `frontend/`), triển khai trên Vercel kết nối PostgreSQL (NeonDB). So với nền tảng ban đầu (13 module thư viện công cộng), bản hiện hành phục vụ trường THPT với 4 tác nhân (`Administrator`, `Librarian`, `Teacher`, `Student`), 10 bounded modules và 3 vòng đời trạng thái độc lập:
 
 | Tiêu chí | Nền tảng ban đầu | Kiến trúc hiện hành (Trường THPT) |
 | --- | --- | --- |
@@ -15,14 +15,14 @@ Hệ thống tách thành 2 ứng dụng độc lập (`backend/` dùng NestJS 1
 | Tách lớp trong module | Controller + Service, nhiều service gọi thẳng `PrismaService` | Kiến trúc 4 tầng (Presentation, Business Logic/Domain, Data Access, Infrastructure) theo Dependency Inversion |
 | Độ thuần khiết Domain Core | State, Strategy và Repository vẫn import `@prisma/client` và `@nestjs/common` | Domain Entities, Policy Strategies và Repository Ports viết bằng TypeScript thuần, không import `@nestjs/*` hay `@prisma/client` |
 | Giao dịch liên miền | `PrismaService.$transaction` gọi trực tiếp trong `LoansService` | `BorrowingService` điều phối qua `IUnitOfWork` (`PrismaUnitOfWork`), giữ ACID giữa `BorrowRequest`, `BorrowTransaction` và `BookCopy` |
-| Phân quyền và giao diện | `ADMIN`, `LIBRARIAN` dùng `AppShell`; `READER` dùng `/portal` | 4 vai trò RBAC (`JwtAuthGuard`, `RolesGuard`, `@PermissionsRequired`); Frontend phân tách màn hình cho Học sinh THPT (Khối 10-12), Giáo viên, Thủ thư và Quản trị viên |
+| Phân quyền và giao diện | `ADMIN`, `LIBRARIAN` dùng `AppShell`; `READER` dùng `/portal` | 4 vai trò RBAC (`JwtAuthGuard`, `RolesGuard`, `@PermissionsRequired`); Frontend phân tách màn hình cho Học sinh THPT, Giáo viên, Thủ thư và Quản trị viên |
 
-### 1.2. Lý do chọn Modular Monolith kết hợp Pure OOP
+### 1.2. Lý do chọn Modular Monolith
 
 1. Giữ ranh giới nghiệp vụ rõ: mỗi miền (`Catalog`, `Inventory`, `Borrowing`, `Academic`, `Policy`, `Auth/RBAC`, `Notifications`, `Reports`, `Audit`) có Entity, Use Case Service và Repository riêng. Các module giao tiếp qua Service công khai hoặc sự kiện `EventEmitter2` thay vì truy vấn chéo bảng của nhau.
 2. Đảm bảo giao dịch cục bộ (ACID) giữa kho và lưu thông: các nghiệp vụ như duyệt giữ chỗ (`UC-09`), giao sách (`UC-10`) và trả sách (`UC-11`) cập nhật đồng thời `BorrowRequest`, `BorrowTransaction`, `BorrowItem` và `BookCopy` (`BR-03`, `BR-04`, `BR-07`). Nhờ chạy chung một PostgreSQL (NeonDB) trong Modular Monolith, Prisma thực thi transaction cục bộ trực tiếp mà không phải dựng Saga phân tán.
 3. Giảm độ trễ và chi phí vận hành trên Vercel Serverless: quy mô một trường THPT không cần tách thành microservices (vốn tăng độ trễ mạng nội bộ, cần service discovery và nhân đôi kiểm thử tích hợp).
-4. Tách biệt để kiểm thử đơn vị nhanh: Pure OOP ở tầng Domain giúp kiểm thử các quy tắc (`BR-01` đến `BR-10`), máy trạng thái và chiến lược chính sách bằng Jest trong vài mili-giây mà không cần CSDL thật hay NestJS DI container.
+4. Tách biệt để kiểm thử đơn vị nhanh: tầng Domain độc lập giúp kiểm thử các quy tắc (`BR-01` đến `BR-10`), máy trạng thái và chiến lược chính sách bằng Jest trong vài mili-giây mà không cần CSDL thật hay NestJS DI container.
 
 ## 2. Kiến trúc 4 tầng và hướng phụ thuộc (DIP)
 
@@ -108,12 +108,12 @@ Bảng đối chiếu các điểm đã tái cấu trúc từ giai đoạn khở
 
 ```mermaid
 flowchart TB
-    subgraph FE["Next.js 15 Frontend Web App (frontend/, Vercel sin1)"]
+    subgraph FE["Frontend Web App (frontend/)"]
         subgraph FE_LAYOUT["Layout & Role Navigation"]
             L_ADMIN["AdminLayout<br/>(Quan tri he thong)"]
             L_LIB["LibrarianLayout<br/>(Quay tac nghiep Thu thu)"]
             L_TEACH["TeacherPortal<br/>(Cong Giao vien)"]
-            L_STUD["StudentPortal<br/>(Cong Hoc sinh THPT 10-12)"]
+            L_STUD["StudentPortal<br/>(Cong Hoc sinh THPT)"]
         end
 
         subgraph FE_VIEWS["Feature Views"]
@@ -136,7 +136,7 @@ flowchart TB
         AUTHCTX --> APICLIENT
     end
 
-    subgraph BE["NestJS 11 Modular Monolith API (backend/, Vercel sin1)"]
+    subgraph BE["Modular Monolith API (backend/)"]
         subgraph BE_PIPE["Cross-Cutting Pipeline"]
             G_JWT["JwtAuthGuard"]
             G_RBAC["PermissionGuard & RolesGuard"]
@@ -156,7 +156,7 @@ flowchart TB
             M_AUDIT["AuditModule"]
         end
 
-        subgraph BE_CORE["Core Domain Kernel (Pure OOP TypeScript)"]
+        subgraph BE_CORE["Core Domain Kernel (TypeScript)"]
             C_ENT["Domain Entities<br/>(Book, BookCopy, BorrowRequest, BorrowTransaction, Student, Teacher)"]
             C_STATE["State Machines<br/>(BorrowRequestState, BorrowTransactionState, BookCopyState)"]
             C_STRAT["Policy Strategies<br/>(BorrowingPolicy, ViolationPolicy, NotificationChannel)"]
@@ -199,7 +199,7 @@ flowchart TB
 | --- | --- | --- |
 | `AuthModule` | `auth` | Đăng nhập JWT stateless, kiểm tra `User.status === ACTIVE` (`BR-01`), đổi mật khẩu, xem hồ sơ (`UC-01`). |
 | `UsersRbacModule` | `users` + phần phân quyền của `auth` | Quản lý `User`, `Role`, `Permission`, `UserRole`, `RolePermission`, khóa/mở tài khoản (`UC-02`). |
-| `AcademicModule` | `readers` (thiết kế lại) | Quản lý `AcademicYear`, `SchoolClass` (Khối 10, 11, 12 THPT), hồ sơ `Student` (gồm bulk import) và `Teacher` (`UC-03`, `BR-02`). |
+| `AcademicModule` | `readers` (thiết kế lại) | Quản lý `AcademicYear`, `SchoolClass` (gắn khối lớp THPT), hồ sơ `Student` (gồm bulk import) và `Teacher` (`UC-03`, `BR-02`). |
 | `CatalogModule` | `books` (phần thông tin đầu sách) | Quản lý đầu sách (`Book`), `Author`, `BookAuthor`, `Publisher`, `Category` (`UC-05`), tách khỏi bản sao vật lý. |
 | `InventoryModule` | `books` (tách mới) | Quản lý từng `BookCopy` (`copyCode`, kệ sách, tình trạng `GOOD`/`WORN`/`DAMAGED`/`LOST` và 5 trạng thái lưu thông) (`UC-06`). |
 | `BorrowingModule` | `loans` + `reservations` + `fines` + `portal` | Điều phối `BorrowRequest` (`UC-08`, `UC-09`), `BorrowTransaction` + `BorrowItem` (`UC-10`, `UC-11`), gia hạn 2 bước (`UC-12`), quá hạn và hỏng/mất (`UC-13`). |
@@ -216,10 +216,10 @@ Frontend trên `frontend/src/app/` chia màn hình làm việc theo vai trò đ�
 
 | Vai trò | Layout và route | Đặc thù giao diện (UX) | Chức năng truy cập |
 | --- | --- | --- | --- |
-| Học sinh THPT (Khối 10, 11, 12) | `AppShell` (`/portal/student`, `/search`) | Bộ lọc theo nhan đề, tác giả, thể loại, khối lớp khuyến nghị 10-12 và tình trạng còn sách; xem số bản sao `Available`, hạn trả và số lượt gia hạn còn lại. | Tra cứu sách (`UC-07`), gửi/hủy yêu cầu mượn (`UC-08`), xin gia hạn (`UC-12`), đọc thông báo (`UC-15`). |
+| Học sinh THPT | `AppShell` (`/portal/student`, `/search`) | Bộ lọc theo nhan đề, tác giả, thể loại, khối lớp khuyến nghị và tình trạng còn sách; xem số bản sao `Available`, hạn trả và số lượt gia hạn còn lại. | Tra cứu sách (`UC-07`), gửi/hủy yêu cầu mượn (`UC-08`), xin gia hạn (`UC-12`), đọc thông báo (`UC-15`). |
 | Giáo viên (`TEACHER`) | `AppShell` (`/portal/teacher`, `/search`) | Tra cứu học liệu giảng dạy theo tổ bộ môn, xem hạn mức riêng của Giáo viên (8 cuốn, 30 ngày) và trạng thái yêu cầu. | Tra cứu (`UC-07`), gửi/hủy yêu cầu mượn (`UC-08`), xin gia hạn (`UC-12`), theo dõi thông báo (`UC-15`). |
 | Thủ thư (`LIBRARIAN`) | `AppShell` (`/dashboard`, `/catalog`, `/inventory`, `/borrow-requests`, `/circulation`, `/reports`) | Quản lý danh sách `BorrowRequest` chờ duyệt giữ chỗ, giao sách trực tiếp hoặc theo phiếu đã duyệt, duyệt gia hạn 2 bước và xác nhận trả/hỏng/mất. | Quản lý `Book` và `BookCopy` (`UC-05`, `UC-06`), duyệt yêu cầu (`UC-09`), giao/trả/gia hạn/quá hạn (`UC-10`..`UC-13`), xem báo cáo (`UC-14`). |
-| Quản trị viên (`ADMIN`) | `AppShell` (`/academic`, `/policies`, `/users`, `/audit-log`, `/reports`) | Quản lý Năm học -> Lớp THPT (Khối 10-12) -> Học sinh (tạo/import hàng loạt) và Giáo viên; chỉnh `LibraryPolicy` (`STUDENT`, `TEACHER`), ma trận RBAC và `AuditLog`. | Quản lý User/RBAC (`UC-02`), Học vụ (`UC-03`), Chính sách (`UC-04`), Báo cáo (`UC-14`), Audit Log. |
+| Quản trị viên (`ADMIN`) | `AppShell` (`/academic`, `/policies`, `/users`, `/audit-log`, `/reports`) | Quản lý Năm học -> Lớp THPT -> Học sinh (tạo/import hàng loạt) và Giáo viên; chỉnh `LibraryPolicy` (`STUDENT`, `TEACHER`), ma trận RBAC và `AuditLog`. | Quản lý User/RBAC (`UC-02`), Học vụ (`UC-03`), Chính sách (`UC-04`), Báo cáo (`UC-14`), Audit Log. |
 
 ### 4.2. Ranh giới bảo mật giữa Frontend và Backend
 
@@ -231,7 +231,7 @@ Hệ thống chạy theo mô hình Dual Vercel Serverless tại Singapore (`sin1
 
 ```mermaid
 flowchart LR
-    subgraph CLIENT["Client Tier (Truong THPT Khoi 10-12)"]
+    subgraph CLIENT["Client Tier (Truong THPT)"]
         B_STUD["Browser Desktop / Tablet<br/>(Hoc sinh THPT)"]
         B_STAFF["Browser Desktop<br/>(Giao vien, Thu thu, Admin)"]
     end
@@ -308,7 +308,7 @@ LMS_ThuVien/
 │       └── modules/
 │           ├── auth/                       # JWT, Login, Profile, Password
 │           ├── users-rbac/                 # User, Role, Permission, PermissionGuard
-│           ├── academic/                   # AcademicYear, SchoolClass (10-12), Student, Teacher
+│           ├── academic/                   # AcademicYear, SchoolClass, Student, Teacher
 │           ├── catalog/                    # Book, Author, Publisher, Category
 │           ├── inventory/                  # BookCopy, copyCode, physicalCondition, status
 │           ├── borrowing/                  # BorrowRequest, BorrowTransaction, BorrowItem, Renewal, Overdue
@@ -322,7 +322,7 @@ LMS_ThuVien/
         │   ├── login/                      # Đăng nhập cho 4 vai trò
         │   ├── portal/student/             # Cổng tự phục vụ Học sinh THPT
         │   ├── portal/teacher/             # Cổng tự phục vụ Giáo viên
-        │   ├── search/                     # Tra cứu & Đặt mượn (lọc khối 10-12 THPT)
+        │   ├── search/                     # Tra cứu & Đặt mượn (lọc theo khối lớp)
         │   ├── catalog/ & inventory/       # Quầy Thủ thư: Đầu sách & Bản sao
         │   ├── borrow-requests/ & circulation/ # Duyệt mượn, Giao/Trả, Gia hạn
         │   └── academic/, policies/, users/, reports/, audit-log/ # Quản trị
@@ -336,9 +336,9 @@ LMS_ThuVien/
 
 | Giai đoạn | Phạm vi công việc đã hoàn thành | Cổng kiểm chứng |
 | --- | --- | --- |
-| Phase 5A (Schema & Pure Domain Core) | Xây dựng 22 bảng và 10 enum THPT trong `backend/prisma/schema.prisma`, viết `core/domain/` thuần TypeScript (Entities, Value Objects, Strategies, `DomainException`, Ports). | `npx prisma validate`, `npm run build`, Jest unit tests OOP pass. |
-| Phase 5B (Identity, RBAC, Academic & Policy) | Triển khai `AuthModule`, `UsersRbacModule`, `AcademicModule` (Khối 10-12 + bulk import) và `PolicyModule` (`STUDENT`, `TEACHER`). | Unit & Supertest integration tests kiểm chứng `BR-01`, `BR-02`, `BR-08`, `BR-09`. |
-| Phase 5C (Catalog & BookCopy Inventory) | Tách `CatalogModule` (lọc khối 10-12) và `InventoryModule` (`BookCopy`, `copyCode` và 5 trạng thái độc lập). | Kiểm chứng đếm bản `AVAILABLE` độc lập với số đầu sách (`FR-03.2`). |
+| Phase 5A (Schema & Domain Core) | Xây dựng 22 bảng và 10 enum THPT trong `backend/prisma/schema.prisma`, viết `core/domain/` thuần TypeScript (Entities, Value Objects, Strategies, `DomainException`, Ports). | `npx prisma validate`, `npm run build`, Jest unit tests OOP pass. |
+| Phase 5B (Identity, RBAC, Academic & Policy) | Triển khai `AuthModule`, `UsersRbacModule`, `AcademicModule` (Lớp học + bulk import) và `PolicyModule` (`STUDENT`, `TEACHER`). | Unit & Supertest integration tests kiểm chứng `BR-01`, `BR-02`, `BR-08`, `BR-09`. |
+| Phase 5C (Catalog & BookCopy Inventory) | Tách `CatalogModule` (lọc theo khối lớp) và `InventoryModule` (`BookCopy`, `copyCode` và 5 trạng thái độc lập). | Kiểm chứng đếm bản `AVAILABLE` độc lập với số đầu sách (`FR-03.2`). |
 | Phase 5D (Borrowing, Notifications, Reports & Audit) | Triển khai `BorrowingModule` qua `PrismaUnitOfWork` cho luồng `BorrowRequest` -> `BorrowTransaction` -> `BookCopy`, trả lẻ từng cuốn, gia hạn 2 bước có thủ thư duyệt, quét quá hạn/hỏng/mất và phát sự kiện tới `NotificationsModule` / `AuditModule`. | Unit tests chống trả trùng (`BR-05`), chặn quá hạn, duyệt giữ chỗ và gia hạn 2 bước. |
-| Phase 6 (Next.js 15 Frontend THPT) | Đồng bộ `types/lms.ts`, `api.ts`, `AppShell` và các trang `/portal/student`, `/portal/teacher`, `/search`, `/academic`, `/catalog`, `/inventory`, `/borrow-requests`, `/circulation`, `/policies`, `/users`. | `cd frontend; npm run build` thành công (`24/24` build entries). |
+| Phase 6 (Giao diện Web cho 4 vai trò) | Đồng bộ `types/lms.ts`, `api.ts`, `AppShell` và các trang `/portal/student`, `/portal/teacher`, `/search`, `/academic`, `/catalog`, `/inventory`, `/borrow-requests`, `/circulation`, `/policies`, `/users`. | `cd frontend; npm run build` thành công (`24/24` build entries). |
 | Phase 7 (Testing, Screenshots & Docs) | Hoàn tất 8 Jest suites (23 tests), chụp 12 ảnh giao diện THPT trong `docs/images/`, cập nhật đồng bộ tài liệu OOAD, ADR-0004 và `README.md`. | Toàn bộ build/test/link/secret gates pass. |
